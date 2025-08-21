@@ -170,24 +170,7 @@ const postJSON = async (url: string, body: any, ms = 8000) => {
         ) : null}
 
         {/* Continue button */}
-        {/* Ping API – geçici debug */}
-<TouchableOpacity
-  style={[styles.continueButton, { backgroundColor: "#2d6a66", marginBottom: 8 }]}
-  onPress={async () => {
-    try {
-      const r = await fetch(`${API_URL}/health`);
-      const j = await r.json();
-      console.log("health:", j);
-      setMessageColor("green");
-      setMessage("API OK: " + (j?.ok ? "true" : "false"));
-    } catch (e: any) {
-      setMessageColor("red");
-      setMessage("API ping failed: " + e.message);
-    }
-  }}
->
-  <Text style={styles.continueText}>Ping API</Text>
-</TouchableOpacity>
+
 
         <TouchableOpacity style={styles.continueButton} onPress={handleContinue}>
           <Text style={styles.continueText}>Continue</Text>
