@@ -2,13 +2,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Image,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View
 } from "react-native";
 
 export default function RegisterScreen() {
@@ -21,6 +22,32 @@ export default function RegisterScreen() {
   const [message, setMessage] = useState("");
   const [messageColor, setMessageColor] = useState("red");
 
+  // Telefonla test ediyorsun: Mac'inin LAN IP'si (telefondan /health gördüğün IP)
+const API_URL =
+Platform.OS === "ios" || Platform.OS === "android"
+? "http://172.16.17.156:3333"   // Mac’inin LAN IP’si
+: "http://localhost:3333";
+
+console.log("API_URL =", API_URL);
+
+const postJSON = async (url: string, body: any, ms = 8000) => {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+    const data = await res.json().catch(() => ({} as any));
+    if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+    return data;
+  } finally {
+    clearTimeout(t);
+  }
+};
+
   // Şifre kriter kontrolü
   const lengthOk = password.length >= 5;
   const hasUpper = /[A-Z]/.test(password);
@@ -29,37 +56,49 @@ export default function RegisterScreen() {
 
   const checkmark = (condition: boolean) => (condition ? "✅" : "❌");
 
-  const handleContinue = () => {
-    if (!fullName || !email || !password || !confirmPassword) {
-      setMessageColor("red");
-      setMessage("Please fill in all fields");
-      return;
+  const handleContinue = async () => {
+    const trimmedEmail = email.trim().toLowerCase();
+    const name = fullName.trim();
+  
+    if (!name || !trimmedEmail || !password || !confirmPassword) {
+      setMessageColor("red"); setMessage("Please fill in all fields"); return;
     }
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
+    if (!emailOk) { setMessageColor("red"); setMessage("Invalid email"); return; }
     if (password !== confirmPassword) {
-      setMessageColor("red");
-      setMessage("Passwords do not match");
-      return;
+      setMessageColor("red"); setMessage("Passwords do not match"); return;
     }
+    const lengthOk = password.length >= 5;
+    const hasUpper = /[A-Z]/.test(password);
+    const hasLower = /[a-z]/.test(password);
+    const hasDigit = /[0-9]/.test(password);
     if (!lengthOk || !hasUpper || !hasLower || !hasDigit) {
-      setMessageColor("red");
-      setMessage("Password does not meet the required criteria");
-      return;
+      setMessageColor("red"); setMessage("Password does not meet the required criteria"); return;
     }
-
-    // Başarılı mesaj
-    setMessageColor("green");
-    setMessage("✅ Account created successfully!");
-
-    console.log({
-      fullName,
-      email,
-      password,
-    });
-
-    setTimeout(() => {
-      router.push("/mainpagee");
-    }, 1000);
+  
+    setMessage("");            // eski mesajı temizle
+    setMessageColor("red");    // hata olursa kırmızı
+    try {
+      console.log("API_URL =", API_URL);
+      console.log("POST /users payload:", { userId: trimmedEmail, name });
+  
+      await postJSON(`${API_URL}/users`, { userId: trimmedEmail, name });
+  
+      setMessageColor("green");
+      setMessage("✅ Account created successfully!");
+  
+      // formu temizle
+      setFullName(""); setEmail(""); setPassword(""); setConfirmPassword("");
+  
+      // yönlendir
+      setTimeout(() => router.push("/mainpagee"), 800);
+    } catch (err: any) {
+      console.log("POST /users error:", err);
+      const msg = err?.name === "AbortError" ? "Request timed out" : err?.message || "Network error";
+      setMessageColor("red"); setMessage(msg);
+    }
   };
+  
 
   return (
     <View style={styles.container}>
@@ -131,6 +170,25 @@ export default function RegisterScreen() {
         ) : null}
 
         {/* Continue button */}
+        {/* Ping API – geçici debug */}
+<TouchableOpacity
+  style={[styles.continueButton, { backgroundColor: "#2d6a66", marginBottom: 8 }]}
+  onPress={async () => {
+    try {
+      const r = await fetch(`${API_URL}/health`);
+      const j = await r.json();
+      console.log("health:", j);
+      setMessageColor("green");
+      setMessage("API OK: " + (j?.ok ? "true" : "false"));
+    } catch (e: any) {
+      setMessageColor("red");
+      setMessage("API ping failed: " + e.message);
+    }
+  }}
+>
+  <Text style={styles.continueText}>Ping API</Text>
+</TouchableOpacity>
+
         <TouchableOpacity style={styles.continueButton} onPress={handleContinue}>
           <Text style={styles.continueText}>Continue</Text>
         </TouchableOpacity>

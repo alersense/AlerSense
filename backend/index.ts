@@ -1,13 +1,29 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
+import cors from "cors";
 import dotenv from "dotenv";
-
 import express from "express";
 
 dotenv.config(); // .env dosyasını yüklemek için
 
+console.log("ENV:", {
+  AWS_REGION: process.env.AWS_REGION,
+  DDB_TABLE_USERS: process.env.DDB_TABLE_USERS,
+});
+
 const app = express();
 app.use(express.json());
+app.use(cors());
+
+app.use((req, _res, next) => {
+  console.log(`${req.method} ${req.path}`, { query: req.query, body: req.body });
+  next();
+});
+
+// Sağlık kontrolü (GET /health → JSON)
+app.get("/health", (_req, res) => {
+  res.json({ ok: true, ts: new Date().toISOString() });
+});
 
 const ddbClient = new DynamoDBClient({ region: process.env.AWS_REGION });
 const ddb = DynamoDBDocumentClient.from(ddbClient);
@@ -41,5 +57,5 @@ app.get("/users/:id", async (req, res) => {
   }
 });
 
-const port = process.env.PORT || 3333;
-app.listen(port, () => console.log(`Backend running on port ${port}`));
+const port = Number(process.env.PORT) || 3333;
+app.listen(port, "0.0.0.0", () => console.log(`Backend running on port ${port}`));

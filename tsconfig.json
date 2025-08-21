@@ -3,7 +3,9 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "@/*": ["./*"]
+      "@/*": [
+        "./*"
+      ]
     }
   },
   "include": [
@@ -17,7 +19,11 @@
     "constants/**/*.tsx",
     "scripts/**/*.ts",
     "scripts/**/*.tsx",
-    "expo-env.d.ts"
+    "expo-env.d.ts",
+    ".expo/types/**/*.ts"
   ],
-  "exclude": ["backend", "node_modules"]
+  "exclude": [
+    "backend",
+    "node_modules"
+  ]
 }
