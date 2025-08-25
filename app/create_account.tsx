@@ -80,9 +80,9 @@ const postJSON = async (url: string, body: any, ms = 8000) => {
     setMessageColor("red");    // hata olursa kırmızı
     try {
       console.log("API_URL =", API_URL);
-      console.log("POST /users payload:", { userId: trimmedEmail, name });
+      console.log("POST /users payload:", { user_id: email, name, email: trimmedEmail, password });
   
-      await postJSON(`${API_URL}/users`, { userId: trimmedEmail, name });
+      await postJSON(`${API_URL}/users`, { user_id: email, name, email: trimmedEmail, password });
   
       setMessageColor("green");
       setMessage("✅ Account created successfully!");

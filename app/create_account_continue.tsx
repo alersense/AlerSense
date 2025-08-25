@@ -1,12 +1,12 @@
 import { Picker } from "@react-native-picker/picker";
 import React, { useState } from "react";
 import {
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 export default function App() {
@@ -17,7 +17,7 @@ export default function App() {
 
   return (
     <ScrollView
-      contentContainerStyle={styles.container} // ✅ Burada prop doğru
+      contentContainerStyle={styles.container} 
     >
       {/* Logo */}
       <View style={styles.logoContainer}>
