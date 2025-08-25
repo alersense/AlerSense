@@ -91,7 +91,7 @@ const postJSON = async (url: string, body: any, ms = 8000) => {
       setFullName(""); setEmail(""); setPassword(""); setConfirmPassword("");
   
       // yönlendir
-      setTimeout(() => router.push("/mainpagee"), 800);
+      setTimeout(() => router.push("/create_account_continue"), 800);
     } catch (err: any) {
       console.log("POST /users error:", err);
       const msg = err?.name === "AbortError" ? "Request timed out" : err?.message || "Network error";
