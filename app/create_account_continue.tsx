@@ -4,9 +4,9 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
-  Platform,
   Text,
   TextInput,
   TouchableOpacity,
@@ -64,81 +64,88 @@ export default function CreateAccountContinue() {
   };
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.container} // ✅ Burada prop doğru
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : undefined} // iOS için klavye padding
     >
-      {/* Logo */}
-      <View style={styles.logoContainer}>
-        <Image
-          source={require("../assets/logo.png")}
-          style={styles.logo}
-          resizeMode="contain"
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled" // input/dropdown için iyi
+      >
+        {/* Logo */}
+        <View style={styles.logoContainer}>
+          <Image
+            source={require("../assets/logo.png")}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.logoText}>AlerSense</Text>
+        </View>
+  
+        {/* Location */}
+        <TextInput
+          style={styles.input}
+          placeholder="Location"
+          placeholderTextColor="#888"
+          value={location}
+          onChangeText={setLocation}
         />
-        <Text style={styles.logoText}>AlerSense</Text>
-      </View>
-
-      {/* Location */}
-      <TextInput
-        style={styles.input}
-        placeholder="Location"
-        placeholderTextColor="#888"
-        value={location}
-        onChangeText={setLocation}
-      />
-
-      {/* Age */}
-      <TextInput
-        style={styles.input}
-        placeholder="Age"
-        placeholderTextColor="#888"
-        value={age}
-        onChangeText={(text) => setAge(text.replace(/[^0-9]/g, ""))} // sadece rakam
-        keyboardType="numeric"
-        maxLength={3} // 3 haneli sınırlama
-      />
-
-      {/* Allergy dropdown */}
-      <View style={{ zIndex: 3000, width: "100%", marginBottom: 12 }}>
-        <Text style={styles.label}>I am allergic to ...</Text>
-        <DropDownPicker
-          open={allergyOpen}
-          value={allergyValue}
-          items={allergyItems}
-          setOpen={setAllergyOpen}
-          setValue={setAllergyValue}
-          setItems={setAllergyItems}
-          placeholder="Pick options"
-          style={styles.dropdown}
-          dropDownContainerStyle={styles.dropdownContainer}
-          multiple={true}
-          mode="BADGE"
+  
+        {/* Age */}
+        <TextInput
+          style={styles.input}
+          placeholder="Age"
+          placeholderTextColor="#888"
+          value={age}
+          onChangeText={(text) => setAge(text.replace(/[^0-9]/g, ""))}
+          keyboardType="numeric"
+          maxLength={3}
         />
-      </View>
-
-      {/* Condition dropdown */}
-      <View style={{ zIndex: 2000, width: "100%", marginBottom: 12 }}>
-        <Text style={styles.label}>I have...</Text>
-        <DropDownPicker
-          open={conditionOpen}
-          value={conditionValue}
-          items={conditionItems}
-          setOpen={setConditionOpen}
-          setValue={setConditionValue}
-          setItems={setConditionItems}
-          placeholder="Pick options"
-          style={styles.dropdown}
-          dropDownContainerStyle={styles.dropdownContainer}
-          multiple={true}
-          mode="BADGE"
-        />
-      </View>
-
-      {/* Continue Button */}
-      <TouchableOpacity style={styles.continueButton} onPress={handleContinue}>
-        <Text style={styles.continueButtonText}>Continue</Text>
-      </TouchableOpacity>
+  
+        {/* Allergy dropdown */}
+        <View style={{ zIndex: 3000, width: "100%", marginBottom: 12 }}>
+          <Text style={styles.label}>I am allergic to ...</Text>
+          <DropDownPicker
+            open={allergyOpen}
+            value={allergyValue}
+            items={allergyItems}
+            setOpen={setAllergyOpen}
+            setValue={setAllergyValue}
+            setItems={setAllergyItems}
+            placeholder="Pick options"
+            style={styles.dropdown}
+            dropDownContainerStyle={styles.dropdownContainer}
+            multiple
+            mode="BADGE"
+          />
+        </View>
+  
+        {/* Condition dropdown */}
+        <View style={{ zIndex: 2000, width: "100%", marginBottom: 12 }}>
+          <Text style={styles.label}>I have...</Text>
+          <DropDownPicker
+            open={conditionOpen}
+            value={conditionValue}
+            items={conditionItems}
+            setOpen={setConditionOpen}
+            setValue={setConditionValue}
+            setItems={setConditionItems}
+            placeholder="Pick options"
+            style={styles.dropdown}
+            dropDownContainerStyle={styles.dropdownContainer}
+            multiple
+            mode="BADGE"
+          />
+        </View>
+  
+        {/* Continue Button */}
+        <TouchableOpacity style={styles.continueButton} onPress={handleContinue}>
+          <Text style={styles.continueButtonText}>Continue</Text>
+        </TouchableOpacity>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
+  
 }
 
 const styles = StyleSheet.create({
