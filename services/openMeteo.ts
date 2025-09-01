@@ -88,3 +88,30 @@ export async function getUVandPollen(lat: number, lon: number): Promise<UVPollen
     ragweed_pollen: j.hourly.ragweed_pollen?.[i],
   }));
 }
+// --- Debug bloğu (sadece development ortamında çalışır) ---
+if (__DEV__) {
+  (async () => {
+    try {
+      const lat = 41.01, lon = 28.97; // İstanbul
+      console.log("➡️ DEBUG: Fetching Open-Meteo data...");
+
+      const [weather, uvp] = await Promise.all([
+        getWeather(lat, lon),
+        getUVandPollen(lat, lon),
+      ]);
+
+      console.log("🌡️ Weather sample (0..1):", weather.slice(0, 2));
+      console.log("☀️ UV & Pollen sample (0..1):", uvp.slice(0, 2));
+
+      const now = {
+        time: weather[0]?.time,
+        tempC: weather[0]?.temperature_2m,
+        uv: uvp[0]?.uv_index,
+        grass: uvp[0]?.grass_pollen,
+      };
+      console.log("📊 NOW:", now);
+    } catch (e) {
+      console.error("❌ DEBUG ERROR:", e);
+    }
+  })();
+}
