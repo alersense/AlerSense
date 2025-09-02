@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { name } = useLocalSearchParams<{ name?: string }>();
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -17,7 +18,9 @@ export default function HomeScreen() {
       </View>
 
       {/* Hoş geldiniz mesajı */}
-      <Text style={styles.welcomeText}>Welcome Back!</Text>
+      <Text style={styles.welcomeText}>
+      Welcome Back{ name ? `, ${name}` : '' }!
+      </Text>
 
       {/* UV Index Kartı */}
       <IndexCard 

@@ -1,13 +1,15 @@
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-    ActivityIndicator,
-    Image,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 export default function SignInScreen() {
@@ -17,12 +19,43 @@ export default function SignInScreen() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSignIn = () => {
-    setLoading(true);
-    setTimeout(() => {
+  const API_URL =
+    Platform.OS === "ios" || Platform.OS === "android"
+      ? "http://172.16.17.156:3333" // kendi LAN IP’nin
+      : "http://localhost:3333";
+
+  const handleSignIn = async () => {
+    if (!email || !password) {
+      Alert.alert("Error", "Please enter email and password");
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const res = await fetch(`${API_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        Alert.alert("Login failed", data.error || "Invalid credentials");
+        return;
+      }
+
+      // ✅ Login başarılı
+      Alert.alert("Welcome", `Hello ${data.user.name}`);
+      router.replace({
+        pathname: "/mainpagee",
+        params: { name: data.user.name }, // ismi HomeScreen’de gösterebilmek için
+      });
+    } catch (err: any) {
+      Alert.alert("Error", err.message || "Something went wrong");
+    } finally {
       setLoading(false);
-      router.replace("/mainpagee");
-    }, 1000);
+    }
   };
 
   return (
@@ -37,10 +70,8 @@ export default function SignInScreen() {
         <Text style={styles.logoText}>AlerSense</Text>
       </View>
 
-      {/* Başlık */}
       <Text style={styles.title}>Log in to your Account</Text>
 
-      {/* Email */}
       <TextInput
         style={styles.input}
         placeholder="email@domain.com"
@@ -51,7 +82,6 @@ export default function SignInScreen() {
         onChangeText={setEmail}
       />
 
-      {/* Password */}
       <TextInput
         style={styles.input}
         placeholder="password"
@@ -61,7 +91,6 @@ export default function SignInScreen() {
         onChangeText={setPassword}
       />
 
-      {/* Giriş butonu */}
       <TouchableOpacity
         style={styles.continueButton}
         onPress={handleSignIn}
@@ -74,7 +103,6 @@ export default function SignInScreen() {
         )}
       </TouchableOpacity>
 
-      {/* Kayıt ol linki */}
       <View style={styles.loginRow}>
         <Text style={{ color: "white" }}>Don't have an account? </Text>
         <TouchableOpacity onPress={() => router.push("/create_account")}>
@@ -82,7 +110,6 @@ export default function SignInScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Yasal metin */}
       <Text style={styles.legal}>
         By clicking continue, you agree to our{" "}
         <Text style={styles.legalLink}>Terms of Service</Text> and{" "}

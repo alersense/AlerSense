@@ -76,27 +76,11 @@ const postJSON = async (url: string, body: any, ms = 8000) => {
       setMessageColor("red"); setMessage("Password does not meet the required criteria"); return;
     }
   
-    setMessage("");            // eski mesajı temizle
-    setMessageColor("red");    // hata olursa kırmızı
-    try {
-      console.log("API_URL =", API_URL);
-      console.log("POST /users payload:", { user_id: email, name, email: trimmedEmail, password });
-  
-      await postJSON(`${API_URL}/users`, { user_id: email, name, email: trimmedEmail, password });
-  
-      setMessageColor("green");
-      setMessage("✅ Account created successfully!");
-  
-      // formu temizle
-      setFullName(""); setEmail(""); setPassword(""); setConfirmPassword("");
-  
-      // yönlendir
-      setTimeout(() => router.push("/create_account_continue"), 800);
-    } catch (err: any) {
-      console.log("POST /users error:", err);
-      const msg = err?.name === "AbortError" ? "Request timed out" : err?.message || "Network error";
-      setMessageColor("red"); setMessage(msg);
-    }
+    setMessage("");            
+    router.push({
+      pathname: "/create_account_continue",
+      params: { name, email: trimmedEmail, password }, 
+    });  
   };
   
 

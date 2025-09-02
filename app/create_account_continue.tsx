@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Image,
@@ -17,12 +17,30 @@ import DropDownPicker from "react-native-dropdown-picker";
 export default function CreateAccountContinue() {
   const router = useRouter();
 
+  // RegisterScreen’den gelen parametreler
+  const { name, email, password } = useLocalSearchParams<{
+    name: string;
+    email: string;
+    password: string;
+  }>();
+
+  // Parametreler yoksa geri yönlendir
+  useEffect(() => {
+    if (!name || !email || !password) {
+      Alert.alert("Missing info", "Please fill account details first.");
+      router.replace({
+        pathname: "/mainpagee",
+        params: { name: name },
+      });
+    }
+  }, [name, email, password]);
+
   const [location, setLocation] = useState("");
   const [age, setAge] = useState("");
 
   // Allergy dropdown
   const [allergyOpen, setAllergyOpen] = useState(false);
-  const [allergyValue, setAllergyValue] = useState([]);
+  const [allergyValue, setAllergyValue] = useState<string[]>([]);
   const [allergyItems, setAllergyItems] = useState([
     { label: "Pollen", value: "pollen" },
     { label: "Dust", value: "dust" },
@@ -38,7 +56,7 @@ export default function CreateAccountContinue() {
 
   // Condition dropdown
   const [conditionOpen, setConditionOpen] = useState(false);
-  const [conditionValue, setConditionValue] = useState([]);
+  const [conditionValue, setConditionValue] = useState<string[]>([]);
   const [conditionItems, setConditionItems] = useState([
     { label: "Asthma", value: "asthma" },
     { label: "Sinusitis", value: "sinusitis" },
@@ -52,25 +70,57 @@ export default function CreateAccountContinue() {
     { label: "Skin Rash", value: "skin_rash" },
   ]);
 
-  const handleContinue = () => {
-    const numericAge = parseInt(age, 10);
+  const API_URL =
+    Platform.OS === "ios" || Platform.OS === "android"
+      ? "http://172.16.17.156:3333"
+      : "http://localhost:3333";
 
+  const handleContinue = async () => {
+    const numericAge = parseInt(age, 10);
     if (isNaN(numericAge) || numericAge < 1 || numericAge > 120) {
       Alert.alert("Invalid Age", "Please enter a valid age between 1 and 120.");
       return;
     }
 
-    router.push("/mainpagee");
+    try {
+      const payload = {
+        name,
+        email,
+        password,
+        age: numericAge,
+        allergies: allergyValue,
+        conditions: conditionValue,
+        location, 
+      };
+
+      console.log("➡️ Sending payload:", payload);
+
+      const res = await fetch(`${API_URL}/users`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+
+      Alert.alert("Account created", `${data.user.name} (${data.user.email})`);
+      router.replace({
+        pathname: "/mainpagee",
+        params: { name: data.user.name },
+      });
+    } catch (e: any) {
+      Alert.alert("Create failed", e.message);
+    }
   };
 
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined} // iOS için klavye padding
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView
         contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled" // input/dropdown için iyi
+        keyboardShouldPersistTaps="handled"
       >
         {/* Logo */}
         <View style={styles.logoContainer}>
@@ -81,7 +131,7 @@ export default function CreateAccountContinue() {
           />
           <Text style={styles.logoText}>AlerSense</Text>
         </View>
-  
+
         {/* Location */}
         <TextInput
           style={styles.input}
@@ -90,7 +140,7 @@ export default function CreateAccountContinue() {
           value={location}
           onChangeText={setLocation}
         />
-  
+
         {/* Age */}
         <TextInput
           style={styles.input}
@@ -101,7 +151,7 @@ export default function CreateAccountContinue() {
           keyboardType="numeric"
           maxLength={3}
         />
-  
+
         {/* Allergy dropdown */}
         <View style={{ zIndex: 3000, width: "100%", marginBottom: 12 }}>
           <Text style={styles.label}>I am allergic to ...</Text>
@@ -117,9 +167,10 @@ export default function CreateAccountContinue() {
             dropDownContainerStyle={styles.dropdownContainer}
             multiple
             mode="BADGE"
+            listMode="SCROLLVIEW"
           />
         </View>
-  
+
         {/* Condition dropdown */}
         <View style={{ zIndex: 2000, width: "100%", marginBottom: 12 }}>
           <Text style={styles.label}>I have...</Text>
@@ -135,9 +186,10 @@ export default function CreateAccountContinue() {
             dropDownContainerStyle={styles.dropdownContainer}
             multiple
             mode="BADGE"
+            listMode="SCROLLVIEW"
           />
         </View>
-  
+
         {/* Continue Button */}
         <TouchableOpacity style={styles.continueButton} onPress={handleContinue}>
           <Text style={styles.continueButtonText}>Continue</Text>
@@ -145,7 +197,6 @@ export default function CreateAccountContinue() {
       </ScrollView>
     </KeyboardAvoidingView>
   );
-  
 }
 
 const styles = StyleSheet.create({
