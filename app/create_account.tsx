@@ -25,7 +25,7 @@ export default function RegisterScreen() {
   // Telefonla test ediyorsun: Mac'inin LAN IP'si (telefondan /health gördüğün IP)
 const API_URL =
 Platform.OS === "ios" || Platform.OS === "android"
-? "http://172.16.17.156:3333"   // Mac’inin LAN IP’si
+? "http://192.168.2.69:3333"   // Mac’inin LAN IP’si
 : "http://localhost:3333";
 
 console.log("API_URL =", API_URL);

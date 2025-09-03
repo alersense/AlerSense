@@ -1,5 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
+import { geocodeCity } from "../services/geocode";
+import { setCoords } from "../services/openMeteo";
+
 import {
   Alert,
   Image,
@@ -69,10 +72,10 @@ export default function CreateAccountContinue() {
     { label: "Dust Allergy", value: "dust_allergy" },
     { label: "Skin Rash", value: "skin_rash" },
   ]);
-
+  
   const API_URL =
     Platform.OS === "ios" || Platform.OS === "android"
-      ? "http://172.16.17.156:3333"
+      ? "http://192.168.2.69:3333"
       : "http://localhost:3333";
 
   const handleContinue = async () => {
@@ -83,6 +86,10 @@ export default function CreateAccountContinue() {
     }
 
     try {
+      // 1) Şehirden tek sefer geocode
+      const coords = location ? await geocodeCity(location) : null;
+      if (coords) setCoords(coords.lat, coords.lon);
+      // 2) Payload’a city + lat/lon ekle
       const payload = {
         name,
         email,
@@ -90,11 +97,19 @@ export default function CreateAccountContinue() {
         age: numericAge,
         allergies: allergyValue,
         conditions: conditionValue,
-        location, 
+        city: location,                 // backend’in /me’de city dönsün
+        lat: coords?.lat ?? null,       // koordinatlar backend’e de gitsin (opsiyonel)
+        lon: coords?.lon ?? null,
       };
 
       console.log("➡️ Sending payload:", payload);
+      if (coords) {
+        console.log("Geocoded coords:", coords);
+      } else if (location) {
+        console.log("Geocoding failed for:", location);
+      }
 
+      // 3) Kayıt isteği
       const res = await fetch(`${API_URL}/users`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -104,9 +119,15 @@ export default function CreateAccountContinue() {
       if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
 
       Alert.alert("Account created", `${data.user.name} (${data.user.email})`);
+
+      // 4) İstersen lat/lon’u route paramıyla Home’a da taşı (hemen kullanmak için)
       router.replace({
         pathname: "/mainpagee",
-        params: { name: data.user.name },
+        params: {
+          name: data.user.name,
+          lat: coords?.lat?.toString() ?? "",
+          lon: coords?.lon?.toString() ?? "",
+        },
       });
     } catch (e: any) {
       Alert.alert("Create failed", e.message);
