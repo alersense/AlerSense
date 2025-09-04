@@ -1,56 +1,54 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import React from 'react';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+// frontend/mainpagee.tsx
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import React from "react";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { PollenIndexBar, UVIndexBar } from "../components/Indicators";
+import RoundMeter from "../components/RoundMeter";
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { name } = useLocalSearchParams<{ name?: string }>();
+
+  // TODO: Bu örnek değerleri API’den gelen state ile değiştir.
+  const uv = 6.4;       // 0–11+ (bizim bar max 12'ye ölçekliyor)
+  const aqi = 82;       // 0–500
+  const pollen = 3.2;   // 0–5
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-      {/* Logo */}
-      <View style={styles.logoContainer}>
-        <Image
-          source={require('../assets/logo.png')}
-          style={styles.logo}
-        />
-      </View>
-
-      {/* Hoş geldiniz mesajı */}
-      <Text style={styles.welcomeText}>
-      Welcome Back{ name ? `, ${name}` : '' }!
-      </Text>
+      {/* Hoş geldiniz */}
+      <Text style={styles.welcomeText}>Welcome Back!</Text>
 
       {/* UV Index Kartı */}
-      <IndexCard 
-        title="UV Index" 
-        image={require('../assets/uv-index.png')} 
-        onRecommendationsPress={() => router.push('/uvindexrecommendations')}
-        onDetailsPress={() => router.push('/uvindexdetails')}
-      />
+      <IndexCard
+        title="UV Index"
+        onRecommendationsPress={() => router.push("/uvindexrecommendations")}
+        onDetailsPress={() => router.push("/uvindexdetails")}
+      >
+        <UVIndexBar value={uv} />
+      </IndexCard>
 
       {/* Air Quality Index Kartı */}
-      <IndexCard 
-        title="Air Quality Index" 
-        image={require('../assets/air-quality.png')} 
-        onRecommendationsPress={() => router.push('/airqualityrecommendations')}
-        onDetailsPress={() => router.push('/airqualitydetails')}
-      />
+      <IndexCard
+  title="Air Quality Index"
+  onRecommendationsPress={() => router.push("/airqualityrecommendations")}
+  onDetailsPress={() => router.push("/airqualitydetails")}
+>
+  <RoundMeter value={aqi} />  {/* aqi: 0..500 */}
+</IndexCard>
+
 
       {/* Pollen Index Kartı */}
-      <IndexCard 
-        title="Pollen Index" 
-        image={require('../assets/pollen-index.png')} 
-        onRecommendationsPress={() => router.push('/polenrecommendations')}
-        onDetailsPress={() => router.push('/polendetails')}
-      />
+      <IndexCard
+        title="Pollen Index"
+        onRecommendationsPress={() => router.push("/polenrecommendations")}
+        onDetailsPress={() => router.push("/polendetails")}
+      >
+        <PollenIndexBar value={pollen} />
+      </IndexCard>
 
       {/* Günlük rapor butonu */}
-      <TouchableOpacity
-        style={styles.dailyReportButton}
-        onPress={() => router.push('/dailyreports')}
-      >
+      <TouchableOpacity style={styles.dailyReportButton} onPress={() => router.push("/dailyreports")}>
         <Text style={styles.dailyReportText}>See the daily report</Text>
       </TouchableOpacity>
 
@@ -62,24 +60,29 @@ export default function HomeScreen() {
   );
 }
 
-
-// IndexCard bileşeni güncellendi:
+/* ----------------- IndexCard ----------------- */
 type IndexCardProps = {
   title: string;
-  image: number;
+  children: React.ReactNode;
   onRecommendationsPress: () => void;
   onDetailsPress: () => void;
 };
 
-function IndexCard({ title, image, onRecommendationsPress, onDetailsPress }: IndexCardProps) {
+function IndexCard({ title, children, onRecommendationsPress, onDetailsPress }: IndexCardProps) {
+  const renderChildren =
+    typeof children === "string" || typeof children === "number"
+      ? <Text>{children}</Text>
+      : children;
+
   return (
     <View style={styles.card}>
       <Text style={styles.cardTitle}>{title}</Text>
-      <Image
-        source={image}
-        style={styles.cardImage}
-        resizeMode="contain"
-      />
+
+      {/* gösterge alanı */}
+      <View style={{ marginBottom: 12 }}>
+        {renderChildren}
+      </View>
+
       <View style={styles.buttonRow}>
         <TouchableOpacity style={styles.subButton} onPress={onRecommendationsPress}>
           <Text style={styles.subButtonText}>Recommendations</Text>
@@ -91,7 +94,6 @@ function IndexCard({ title, image, onRecommendationsPress, onDetailsPress }: Ind
     </View>
   );
 }
-
 
 const styles = StyleSheet.create({
   container: {

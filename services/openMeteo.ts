@@ -29,14 +29,30 @@ const withParams = (url: string, params: Record<string, string | number>) =>
 
 // --- API Baz URL’leri ---
 const BASE_FORECAST = "https://api.open-meteo.com/v1/forecast";
-const BASE_AIR = "https://air-quality-api.open-meteo.com/v1/air-quality";
+const BASE_AIR = "https://air-quality-api.open-meteo.com/v1/air-quality"; // AQI için
+const BASE_POLLEN = "https://pollen-api.open-meteo.com/v1/forecast";       // polen için
+
+// --- Global koordinat deposu (tek kaynak) ---
+let CURRENT_COORDS = { lat: 41.01, lon: 28.97 }; // İstanbul default
+
+export function setCoords(lat: number, lon: number) {
+  if (Number.isFinite(lat) && Number.isFinite(lon)) {
+    CURRENT_COORDS = { lat, lon };
+    if (__DEV__) console.log("📍 setCoords:", CURRENT_COORDS);
+  }
+}
+export function getCoords() {
+  return CURRENT_COORDS;
+}
 
 // --- Fonksiyonlar ---
 // Saatlik sıcaklık, yağış, rüzgar, nem
-export async function getWeather(lat: number, lon: number): Promise<WeatherPoint[]> {
+export async function getWeather(lat?: number, lon?: number): Promise<WeatherPoint[]> {
+  const { lat: LAT, lon: LON } = (lat != null && lon != null) ? { lat, lon } : CURRENT_COORDS;
+
   const url = withParams(BASE_FORECAST, {
-    latitude: lat,
-    longitude: lon,
+    latitude: LAT,
+    longitude: LON,
     hourly: "temperature_2m,precipitation,wind_speed_10m,relative_humidity_2m",
     timezone: "Europe/Istanbul",
   });
@@ -54,14 +70,23 @@ export async function getWeather(lat: number, lon: number): Promise<WeatherPoint
   }));
 }
 
-// UV + polen verisi
-export async function getUVandPollen(lat: number, lon: number): Promise<UVPollenPoint[]> {
-  const url = withParams(BASE_AIR, {
-    latitude: lat,
-    longitude: lon,
+// UV + polen verisi (iki endpoint'ten birleştir)
+export async function getUVandPollen(lat?: number, lon?: number): Promise<UVPollenPoint[]> {
+  const { lat: LAT, lon: LON } = (lat != null && lon != null) ? { lat, lon } : CURRENT_COORDS;
+
+  // UV forecast
+  const uvUrl = withParams(BASE_FORECAST, {
+    latitude: LAT,
+    longitude: LON,
+    hourly: "uv_index,uv_index_clear_sky",
+    timezone: "Europe/Istanbul",
+  });
+
+  // Pollen
+  const pollenUrl = withParams(BASE_POLLEN, {
+    latitude: LAT,
+    longitude: LON,
     hourly: [
-      "uv_index",
-      "uv_index_clear_sky",
       "alder_pollen",
       "birch_pollen",
       "grass_pollen",
@@ -72,34 +97,52 @@ export async function getUVandPollen(lat: number, lon: number): Promise<UVPollen
     timezone: "Europe/Istanbul",
   });
 
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Open-Meteo air error: ${res.status}`);
-  const j = await res.json();
+  const [uvRes, polRes] = await Promise.all([fetch(uvUrl), fetch(pollenUrl)]);
+  if (!uvRes.ok) throw new Error(`Open-Meteo UV error: ${uvRes.status}`);
+  if (!polRes.ok) throw new Error(`Open-Meteo pollen error: ${polRes.status}`);
 
-  return j.hourly.time.map((t: string, i: number) => ({
-    time: t,
-    uv_index: j.hourly.uv_index?.[i],
-    uv_index_clear_sky: j.hourly.uv_index_clear_sky?.[i],
-    alder_pollen: j.hourly.alder_pollen?.[i],
-    birch_pollen: j.hourly.birch_pollen?.[i],
-    grass_pollen: j.hourly.grass_pollen?.[i],
-    mugwort_pollen: j.hourly.mugwort_pollen?.[i],
-    olive_pollen: j.hourly.olive_pollen?.[i],
-    ragweed_pollen: j.hourly.ragweed_pollen?.[i],
-  }));
+  const [uvJ, polJ] = await Promise.all([uvRes.json(), polRes.json()]);
+
+  // Saat bazında birleştir: time → index map
+  const map = new Map<string, UVPollenPoint>();
+
+  (uvJ.hourly.time as string[]).forEach((t: string, i: number) => {
+    map.set(t, {
+      time: t,
+      uv_index: uvJ.hourly.uv_index?.[i],
+      uv_index_clear_sky: uvJ.hourly.uv_index_clear_sky?.[i],
+    });
+  });
+
+  (polJ.hourly.time as string[]).forEach((t: string, i: number) => {
+    const prev = map.get(t) ?? { time: t };
+    map.set(t, {
+      ...prev,
+      alder_pollen: polJ.hourly.alder_pollen?.[i],
+      birch_pollen: polJ.hourly.birch_pollen?.[i],
+      grass_pollen: polJ.hourly.grass_pollen?.[i],
+      mugwort_pollen: polJ.hourly.mugwort_pollen?.[i],
+      olive_pollen: polJ.hourly.olive_pollen?.[i],
+      ragweed_pollen: polJ.hourly.ragweed_pollen?.[i],
+    });
+  });
+
+  return Array.from(map.values()).sort((a, b) => a.time.localeCompare(b.time));
 }
-// --- Debug bloğu (sadece development ortamında çalışır) ---
+
+// --- Debug bloğu (sadece development) ---
 if (__DEV__) {
   (async () => {
     try {
-      const lat = 41.01, lon = 28.97; // İstanbul
       console.log("➡️ DEBUG: Fetching Open-Meteo data...");
+      const { lat, lon } = getCoords(); // 👈 merkezi koordinatı kullan
 
       const [weather, uvp] = await Promise.all([
-        getWeather(lat, lon),
-        getUVandPollen(lat, lon),
+        getWeather(),       // param vermezsen CURRENT_COORDS
+        getUVandPollen(),   // param vermezsen CURRENT_COORDS
       ]);
 
+      console.log("📍 Coords used:", { lat, lon });
       console.log("🌡️ Weather sample (0..1):", weather.slice(0, 2));
       console.log("☀️ UV & Pollen sample (0..1):", uvp.slice(0, 2));
 
