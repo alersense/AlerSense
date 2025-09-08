@@ -198,6 +198,61 @@ app.post("/auth/login", async (req, res) => {
     return res.status(500).json({ error: "Server error" });
   }
 });
+// --------------------- WEATHER & AIR QUALITY ---------------------
+const OM_FORECAST = "https://api.open-meteo.com/v1/forecast";
+const OM_AIR      = "https://air-quality-api.open-meteo.com/v1/air-quality";
 
+function qs(base: string, p: Record<string, string | number>) {
+  return base + "?" + new URLSearchParams(
+    Object.entries(p).map(([k, v]) => [k, String(v)])
+  ).toString();
+}
+
+app.get("/indices", async (req, res) => {
+  try {
+    const lat = Number(req.query.lat);
+    const lon = Number(req.query.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      return res.status(400).json({ error: "lat/lon required" });
+    }
+
+    const weatherUrl = qs(OM_FORECAST, {
+      latitude: lat,
+      longitude: lon,
+      hourly: "temperature_2m,precipitation,wind_speed_10m,relative_humidity_2m",
+      timezone: "Europe/Istanbul",
+    });
+
+    const airUrl = qs(OM_AIR, {
+      latitude: lat,
+      longitude: lon,
+      hourly: "uv_index,uv_index_clear_sky,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen",
+      timezone: "Europe/Istanbul",
+    });
+
+    const [wRes, aRes] = await Promise.all([fetch(weatherUrl), fetch(airUrl)]);
+    if (!wRes.ok) throw new Error(`weather ${wRes.status}`);
+    if (!aRes.ok) throw new Error(`air ${aRes.status}`);
+
+    const wJ = await wRes.json();
+    const aJ = await aRes.json();
+
+    const times: string[] = aJ?.hourly?.time ?? [];
+    let bestI = 0, bestDiff = Infinity, now = Date.now();
+    times.forEach((t, i) => {
+      const d = Math.abs(new Date(t).getTime() - now);
+      if (d < bestDiff) { bestDiff = d; bestI = i; }
+    });
+
+    const uv     = aJ?.hourly?.uv_index?.[bestI] ?? 0;
+    const pollen = aJ?.hourly?.grass_pollen?.[bestI] ?? 0;
+    const aqi    = 0;
+
+    res.json({ uv, aqi, pollen });
+  } catch (e: any) {
+    console.error("GET /indices error:", e);
+    res.status(500).json({ error: e.message || "internal error" });
+  }
+});
 const port = Number(process.env.PORT) || 3333;
 app.listen(port, "0.0.0.0", () => console.log(`Backend running on port ${port}`));
