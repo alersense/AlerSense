@@ -1,121 +1,165 @@
-import { useRouter } from 'expo-router';
-import React from 'react';
-import { Image, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+// app/airqualityrecommendations.tsx
+import { useLocalSearchParams } from "expo-router";
+import { useMemo } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
-export default function AirQualityModerateScreen() {
-  const router = useRouter();
+type RecPack = {
+  title: string;
+  range: string;
+  bullets: string[];
+};
+
+const AQI_RECS: Record<
+  "good" | "moderate" | "usg" | "unhealthy" | "veryUnhealthy" | "hazardous",
+  RecPack
+> = {
+  good: {
+    title: "Good",
+    range: "0–50",
+    bullets: [
+      "Outdoor activities are safe for most people.",
+      "Briefly ventilate your home; fresh air exchange is fine.",
+      "Great time for exercise, commuting, and errands.",
+      "Sensitive groups may continue routine medications as prescribed.",
+      "Keep an eye on forecast changes if wind shifts or fires are nearby.",
+    ],
+  },
+  moderate: {
+    title: "Moderate",
+    range: "51–100",
+    bullets: [
+      "Most healthy people can continue normal outdoor activities.",
+      "If you notice irritation or breathing discomfort, reduce intensity or shorten duration.",
+      "Sensitive groups (asthma, COPD, heart disease) should pace activities and take breaks.",
+      "Ventilate briefly during cleaner hours (early morning or late evening).",
+      "Prefer routes away from heavy traffic and industrial plumes.",
+    ],
+  },
+  usg: {
+    title: "Unhealthy for Sensitive Groups",
+    range: "101–150",
+    bullets: [
+      "Sensitive groups should reduce prolonged or heavy exertion outdoors; consider moving activities indoors.",
+      "Close windows; use a HEPA air purifier or run AC on recirculate.",
+      "Consider a well-fitting N95/P2 mask outdoors during peak periods.",
+      "Keep rescue inhalers and necessary medications accessible.",
+      "Choose cleaner windows for errands (often early morning or after wind/precipitation).",
+    ],
+  },
+  unhealthy: {
+    title: "Unhealthy",
+    range: "151–200",
+    bullets: [
+      "Everyone should reduce outdoor exertion; move workouts indoors if possible.",
+      "Keep doors/windows closed; run a HEPA purifier continuously in main rooms.",
+      "Wear a properly fitting N95/P2 mask for essential time outdoors.",
+      "Avoid adding indoor pollution (smoking, burning candles/incense, frying without a hood).",
+      "Monitor symptoms (cough, wheeze, chest tightness); rest and seek advice if they worsen.",
+    ],
+  },
+  veryUnhealthy: {
+    title: "Very Unhealthy",
+    range: "201–300",
+    bullets: [
+      "Stay indoors as much as possible; cancel or reschedule outdoor events.",
+      "Create a clean-air room (door closed, HEPA purifier running, gaps minimized).",
+      "Use an N95/P2 or better respirator for essential trips only; keep them short.",
+      "Avoid activities that generate indoor particles (vacuuming without HEPA, grilling, candles).",
+      "Check on children, older adults, and those with heart/lung disease.",
+    ],
+  },
+  hazardous: {
+    title: "Hazardous",
+    range: "301–500",
+    bullets: [
+      "Remain indoors; relocate to a cleaner location if available.",
+      "Run HEPA purifiers continuously; set HVAC/AC to recirculate and seal drafts.",
+      "Use a high-quality respirator (N95/P2 or better) for essential outdoor tasks only.",
+      "Avoid physical exertion; hydrate and monitor for severe symptoms (seek medical care if needed).",
+      "Follow local public health alerts and consider postponing school/outdoor work.",
+    ],
+  },
+};
+
+function aqiLevelKey(v: number): keyof typeof AQI_RECS {
+  if (v <= 50) return "good";
+  if (v <= 100) return "moderate";
+  if (v <= 150) return "usg";
+  if (v <= 200) return "unhealthy";
+  if (v <= 300) return "veryUnhealthy";
+  return "hazardous";
+}
+
+export default function AirQualityRecommendationsScreen() {
+  const params = useLocalSearchParams();
+  const aqiNow = useMemo(() => {
+    const raw = Array.isArray(params.aqi) ? params.aqi[0] : params.aqi;
+    const num = parseFloat(String(raw ?? ""));
+    return Number.isFinite(num) ? num : 82; // default
+  }, [params.aqi]);
+
+  const key = aqiLevelKey(aqiNow);
+  const pack = AQI_RECS[key];
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
-        {/* Logo */}
-        <Image source={require('../assets/logo.png')} style={styles.logo} />
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+      <Text style={styles.title}>Air Quality Recommendations</Text>
 
-        {/* Geri Ok */}
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backArrow}>←</Text>
-        </TouchableOpacity>
-
-        {/* Kutu */}
-        <View style={styles.card}>
-          <Text style={styles.header}>Recommendation for today</Text>
-          <Text style={styles.uvIndex}>Today's Air Quality: Moderate (101–150)</Text>
-          <Text style={styles.warning}>
-            Air quality is acceptable for most people, but sensitive groups may experience mild health effects.
-          </Text>
-
-          {/* Tikli Liste */}
-          <View style={styles.bulletContainer}>
-            <Text style={styles.bullet}>✔ Reduce time spent outdoors, especially during physical activity.</Text>
-            <Text style={styles.bullet}>✔ If you have asthma or respiratory conditions, keep medication nearby.</Text>
-            <Text style={styles.bullet}>✔ Consider wearing a mask (e.g., N95) if you feel discomfort.</Text>
-            <Text style={styles.bullet}>✔ Keep windows closed and use air purifiers indoors if available.</Text>
-            <Text style={styles.bullet}>✔ Monitor symptoms like coughing, shortness of breath, or throat irritation.</Text>
-          </View>
-        </View>
-      </ScrollView>
-
-      {/* Alt Menü */}
-      <View style={styles.bottomBar}>
-        <TouchableOpacity>
-          <Text style={styles.iconText}>👤</Text>
-        </TouchableOpacity>
+      <View style={styles.headerCard}>
+        <Text style={styles.headerLine}>
+          Current AQI <Text style={styles.bold}>{Math.round(aqiNow)}</Text> —{" "}
+          <Text style={styles.bold}>{pack.title}</Text> ({pack.range})
+        </Text>
+        <Text style={styles.subtle}>Advice adapts automatically as AQI changes.</Text>
       </View>
-    </SafeAreaView>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>
+          {pack.title} ({pack.range})
+        </Text>
+        {pack.bullets.map((b, i) => (
+          <View key={i} style={styles.bulletRow}>
+            <Text style={styles.bulletDot}>•</Text>
+            <Text style={styles.bulletText}>{b}</Text>
+          </View>
+        ))}
+      </View>
+
+      <Text style={styles.disclaimer}>This content is educational and not medical advice.</Text>
+    </ScrollView>
   );
 }
 
+/* ---------------- Styles ---------------- */
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#7DAAA5',
+  container: { flex: 1, backgroundColor: "#7DAAA5" },
+  title: {
+    color: "#fff",
+    fontWeight: "800",
+    fontSize: 20,
+    textAlign: "center",
+    marginTop: 12,
+    marginBottom: 8,
   },
-  scrollContainer: {
-    alignItems: 'center',
-    padding: 20,
-    paddingTop: 0,
+  headerCard: {
+    backgroundColor: "#ffffff",
+    marginHorizontal: 16,
+    borderRadius: 12,
+    padding: 14,
   },
-  backButton: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    zIndex: 10,
-  },
-  backArrow: {
-    fontSize: 24,
-    color: '#000',
-  },
-  logo: {
-    width: 90,
-    height: 90,
-    resizeMode: 'contain',
-    marginTop: 10,
-    marginBottom: 20,
-  },
+  headerLine: { color: "#2b2b2b", fontSize: 16 },
+  bold: { fontWeight: "700" },
+  subtle: { color: "#6f6f6f", fontSize: 12, marginTop: 4 },
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 6,
-    padding: 18,
-    width: '100%',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
+    backgroundColor: "#ffffff",
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 12,
+    padding: 16,
   },
-  header: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    marginBottom: 8,
-    color: '#1f3e39',
-  },
-  uvIndex: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 8,
-    color: '#1f3e39',
-  },
-  warning: {
-    fontSize: 12,
-    marginBottom: 12,
-    color: '#1f3e39',
-  },
-  bulletContainer: {
-    gap: 12,
-    paddingTop: 8,
-    alignItems: 'flex-start',
-  },
-  bullet: {
-    fontSize: 16,
-    color: '#1f3e39',
-    lineHeight: 24,
-  },
-  bottomBar: {
-    backgroundColor: '#5E958A',
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  iconText: {
-    fontSize: 22,
-  },
+  cardTitle: { fontWeight: "700", marginBottom: 10, color: "#2b2b2b", fontSize: 16 },
+  bulletRow: { flexDirection: "row", marginBottom: 8, alignItems: "flex-start" },
+  bulletDot: { width: 18, color: "#2b8a7e", fontSize: 16, lineHeight: 20 },
+  bulletText: { flex: 1, color: "#333", lineHeight: 20 },
+  disclaimer: { color: "#eaf5f3", textAlign: "center", marginTop: 10, fontSize: 12 },
 });
