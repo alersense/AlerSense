@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useRouter } from "expo-router";
+import { useState } from "react";
 import {
   Image,
   ScrollView,
@@ -7,93 +8,120 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-} from 'react-native';
-
-const commonAllergies: string[] = [
-  'Pollen',
-  'Dust mites',
-  'Peanuts',
-  'Shellfish',
-  'Penicillin',
-  'Bee stings',
-  'Latex',
-];
+} from "react-native";
 
 export default function SettingsScreen() {
-  const [selectedAllergies, setSelectedAllergies] = useState<string[]>([]);
-  const [customAllergy, setCustomAllergy] = useState<string>('');
-  const [showAllergySection, setShowAllergySection] = useState<boolean>(false);
+  const router = useRouter();
 
-  const [oldPassword, setOldPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordError, setPasswordError] = useState('');
-  const [passwordSuccess, setPasswordSuccess] = useState('');
+  // Kullanıcı email'i (login sonrası context/store’dan alınmalı)
+  const userEmail = "user@example.com";
 
-  const toggleAllergy = (allergy: string) => {
-    if (selectedAllergies.includes(allergy)) {
-      setSelectedAllergies(selectedAllergies.filter((a) => a !== allergy));
-    } else {
-      setSelectedAllergies([...selectedAllergies, allergy]);
-    }
+  // Form state
+  const [oldUsername, setOldUsername] = useState("");
+  const [newUsername, setNewUsername] = useState("");
+  const [usernameStatus, setUsernameStatus] = useState("");
+
+  const [oldPassword, setOldPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordStatus, setPasswordStatus] = useState("");
+
+  const [allergies, setAllergies] = useState<string[]>([]);
+  const [customAllergy, setCustomAllergy] = useState("");
+  const [allergyStatus, setAllergyStatus] = useState("");
+
+  // Navigation
+  const handleBack = () => router.back();
+  const handleLogout = () => router.push("/login");
+
+  // ----------------- HANDLERS -----------------
+
+  // Username
+  const handleChangeUsername = () => {
+    if (!oldUsername || !newUsername) return;
+    setUsernameStatus('Username changed from "${oldUsername}" to "${newUsername}"!');
+    setOldUsername("");
+    setNewUsername("");
+    setTimeout(() => setUsernameStatus(""), 2000);
   };
 
-  const addCustomAllergy = () => {
-    if (customAllergy && !selectedAllergies.includes(customAllergy)) {
-      setSelectedAllergies([...selectedAllergies, customAllergy]);
-      setCustomAllergy('');
+  // Password
+  const handleChangePassword = () => {
+    if (!oldPassword || !newPassword) {
+      setPasswordStatus("Fill both password fields");
+      setTimeout(() => setPasswordStatus(""), 2000);
+      return;
+    }
+    if (newPassword.length < 5) {
+      setPasswordStatus("New password must be at least 5 characters");
+      setTimeout(() => setPasswordStatus(""), 2000);
+      return;
+    }
+    setPasswordStatus("Password changed!");
+    setOldPassword("");
+    setNewPassword("");
+    setTimeout(() => setPasswordStatus(""), 2000);
+  };
+
+  // Allergies
+  const addAllergy = () => {
+    if (customAllergy && !allergies.includes(customAllergy)) {
+      setAllergies([...allergies, customAllergy]);
+      setAllergyStatus('"${customAllergy}" added');
+      setCustomAllergy("");
+      setTimeout(() => setAllergyStatus(""), 2000);
     }
   };
 
   const removeAllergy = (allergy: string) => {
-    setSelectedAllergies(selectedAllergies.filter((a) => a !== allergy));
+    setAllergies(allergies.filter((a) => a !== allergy));
+    setAllergyStatus('"${allergy}" removed');
+    setTimeout(() => setAllergyStatus(""), 2000);
   };
 
-  const handlePasswordChange = () => {
-    setPasswordError('');
-    setPasswordSuccess('');
-
-    const lengthOk = newPassword.length >= 5;
-    const hasUpper = /[A-Z]/.test(newPassword);
-    const hasLower = /[a-z]/.test(newPassword);
-    const hasDigit = /[0-9]/.test(newPassword);
-
-    if (!oldPassword || !newPassword || !confirmPassword) {
-      setPasswordError('Please fill in all fields.');
-    } else if (newPassword !== confirmPassword) {
-      setPasswordError('New passwords do not match.');
-    } else if (oldPassword === newPassword) {
-      setPasswordError('New password must be different from the old password.');
-    } else if (!lengthOk || !hasUpper || !hasLower || !hasDigit) {
-      setPasswordError('Password does not meet the required criteria.');
-    } else {
-      setPasswordSuccess('Password changed successfully.');
-      setOldPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-    }
+  const handleConfirmAllergies = () => {
+    setAllergyStatus("Allergies updated!");
+    setTimeout(() => setAllergyStatus(""), 2000);
   };
 
-  const checkmark = (condition: boolean) => (condition ? '✅' : '❌');
-
-  const lengthOk = newPassword.length >= 5;
-  const hasUpper = /[A-Z]/.test(newPassword);
-  const hasLower = /[a-z]/.test(newPassword);
-  const hasDigit = /[0-9]/.test(newPassword);
-
+  // ----------------- UI -----------------
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerText}>Settings</Text>
-        <Image source={require('../assets/logo.png')} style={styles.logo} />
+        <TouchableOpacity onPress={handleBack}>
+          <Text style={styles.backButton}>⬅</Text>
+        </TouchableOpacity>
+        <Text style={styles.headerText}>Profile Settings</Text>
+        <Image source={require("../assets/logo.png")} style={styles.logo} />
       </View>
 
-      <Text style={styles.sectionTitle}>Change Username Information</Text>
-      <Text style={styles.subTitle}>Change Password</Text>
-
+      {/* Username */}
+      <Text style={styles.sectionTitle}>Change Username</Text>
       <TextInput
         style={styles.input}
-        placeholder="old password"
+        placeholder="Old Username"
+        placeholderTextColor="#555"
+        value={oldUsername}
+        onChangeText={setOldUsername}
+      />
+      <TextInput
+        style={styles.input}
+        placeholder="New Username"
+        placeholderTextColor="#555"
+        value={newUsername}
+        onChangeText={setNewUsername}
+      />
+      <View style={styles.buttonRow}>
+        <TouchableOpacity style={styles.confirmButton} onPress={handleChangeUsername}>
+          <Text style={styles.buttonText}>Confirm</Text>
+        </TouchableOpacity>
+        {usernameStatus ? <Text style={styles.statusText}>{usernameStatus}</Text> : null}
+      </View>
+
+      {/* Password */}
+      <Text style={styles.sectionTitle}>Change Password</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="Old Password"
         secureTextEntry
         placeholderTextColor="#555"
         value={oldPassword}
@@ -101,222 +129,99 @@ export default function SettingsScreen() {
       />
       <TextInput
         style={styles.input}
-        placeholder="new password"
+        placeholder="New Password"
         secureTextEntry
         placeholderTextColor="#555"
         value={newPassword}
         onChangeText={setNewPassword}
       />
-      <TextInput
-        style={styles.input}
-        placeholder="new password again"
-        secureTextEntry
-        placeholderTextColor="#555"
-        value={confirmPassword}
-        onChangeText={setConfirmPassword}
-      />
-
-      <View style={styles.rulesContainer}>
-        <Text style={styles.ruleText}>{checkmark(lengthOk)} At least 5 characters</Text>
-        <Text style={styles.ruleText}>{checkmark(hasUpper)} Contains uppercase letter</Text>
-        <Text style={styles.ruleText}>{checkmark(hasLower)} Contains lowercase letter</Text>
-        <Text style={styles.ruleText}>{checkmark(hasDigit)} Contains a number</Text>
-      </View>
-
-      {passwordError !== '' && (
-        <Text style={styles.errorText}>{passwordError}</Text>
-      )}
-      {passwordSuccess !== '' && (
-        <Text style={styles.successText}>{passwordSuccess}</Text>
-      )}
-
       <View style={styles.buttonRow}>
-        <TouchableOpacity style={styles.smallButton} onPress={handlePasswordChange}>
+        <TouchableOpacity style={styles.confirmButton} onPress={handleChangePassword}>
           <Text style={styles.buttonText}>Confirm</Text>
         </TouchableOpacity>
+        {passwordStatus ? <Text style={styles.statusText}>{passwordStatus}</Text> : null}
       </View>
 
-      <Text style={styles.sectionTitle}>Add / Delete an Allergy</Text>
-
-      <View style={styles.row}>
-        <Text style={styles.allergyLabel}>Allergies</Text>
-        <TouchableOpacity
-          style={styles.icon}
-          onPress={() => setShowAllergySection(!showAllergySection)}
-        >
-          <Text>{showAllergySection ? '－' : '＋'}</Text>
+      {/* Allergies */}
+      <Text style={styles.sectionTitle}>Allergies</Text>
+      <View style={[styles.row, { marginBottom: 6 }]}>
+        <TextInput
+          style={[styles.input, { flex: 1, marginRight: 6 }]}
+          placeholder="Add allergy"
+          placeholderTextColor="#555"
+          value={customAllergy}
+          onChangeText={setCustomAllergy}
+        />
+        <TouchableOpacity style={styles.icon} onPress={addAllergy}>
+          <Text style={{ fontSize: 18 }}>＋</Text>
         </TouchableOpacity>
       </View>
-
-      {showAllergySection && (
-        <>
-          <Text style={styles.subTitle}>Select common allergies:</Text>
-          {commonAllergies.map((allergy) => (
-            <TouchableOpacity
-              key={allergy}
-              style={[
-                styles.allergyItem,
-                selectedAllergies.includes(allergy) && styles.selectedAllergy,
-              ]}
-              onPress={() => toggleAllergy(allergy)}
-            >
-              <Text style={styles.allergyText}>{allergy}</Text>
-            </TouchableOpacity>
-          ))}
-
-          <Text style={styles.subTitle}>Add a custom allergy:</Text>
-          <View style={styles.row}>
-            <TextInput
-              style={[styles.input, { flex: 1 }]}
-              placeholder="Enter custom allergy"
-              placeholderTextColor="#555"
-              value={customAllergy}
-              onChangeText={setCustomAllergy}
-            />
-            <TouchableOpacity style={styles.icon} onPress={addCustomAllergy}>
-              <Text style={{ fontWeight: 'bold' }}>＋</Text>
-            </TouchableOpacity>
-          </View>
-        </>
-      )}
-
-      <Text style={styles.subTitle}>Your selected allergies:</Text>
+      {allergyStatus ? <Text style={styles.statusText}>{allergyStatus}</Text> : null}
       <View style={styles.textBox}>
-        {selectedAllergies.length === 0 ? (
-          <Text style={{ padding: 10, color: '#555' }}>No allergies added.</Text>
+        {allergies.length === 0 ? (
+          <Text style={{ color: "#555" }}>No allergies added.</Text>
         ) : (
-          selectedAllergies.map((allergy, index) => (
-            <View key={index} style={styles.selectedRow}>
+          allergies.map((allergy, idx) => (
+            <View key={idx} style={styles.selectedRow}>
               <Text style={{ flex: 1 }}>{allergy}</Text>
               <TouchableOpacity onPress={() => removeAllergy(allergy)}>
-                <Text style={{ color: 'red', fontWeight: 'bold' }}>Remove</Text>
+                <Text style={{ color: "red", fontWeight: "bold" }}>Remove</Text>
               </TouchableOpacity>
             </View>
           ))
         )}
       </View>
-
       <View style={styles.buttonRow}>
-        <TouchableOpacity style={styles.smallButton}>
+        <TouchableOpacity style={styles.confirmButton} onPress={handleConfirmAllergies}>
           <Text style={styles.buttonText}>Confirm</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Logout */}
+      <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+        <Text style={styles.buttonText}>Log out</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#7BA7A1',
+    backgroundColor: "#7BA7A1",
     flexGrow: 1,
     padding: 20,
-    paddingTop: 60,
+    paddingTop: 40,
   },
   header: {
-    marginBottom: 30,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 20,
   },
-  headerText: {
-    fontSize: 24,
-    color: 'black',
-    fontWeight: 'bold',
-  },
-  logo: {
-    width: 80,
-    height: 80,
-    resizeMode: 'contain',
-  },
-  sectionTitle: {
-    color: 'black',
-    fontWeight: 'bold',
-    marginTop: 20,
-    marginBottom: 10,
-  },
-  subTitle: {
-    color: 'black',
-    marginTop: 10,
-    marginBottom: 5,
-  },
-  input: {
-    backgroundColor: 'white',
-    borderRadius: 8,
-    padding: 10,
-    marginVertical: 8,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginTop: 10,
-  },
-  smallButton: {
-    backgroundColor: '#4B8E89',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
+  backButton: { fontSize: 20, color: "black" },
+  headerText: { fontSize: 18, color: "black", fontWeight: "bold" },
+  logo: { width: 60, height: 60, resizeMode: "contain" },
+  row: { flexDirection: "row", alignItems: "center", marginTop: 10 },
+  sectionTitle: { color: "black", fontWeight: "bold", marginTop: 20, marginBottom: 10 },
+  input: { backgroundColor: "white", borderRadius: 8, padding: 10, marginVertical: 5 },
+  confirmButton: {
+    backgroundColor: "#4B8E89",
+    paddingVertical: 8,
+    paddingHorizontal: 14,
     borderRadius: 6,
+    alignItems: "center",
   },
-  buttonText: {
-    color: 'white',
-    fontWeight: 'bold',
-  },
-  allergyItem: {
-    backgroundColor: '#fff',
-    padding: 10,
+  buttonText: { color: "white", fontWeight: "bold" },
+  buttonRow: { flexDirection: "row", alignItems: "center", marginTop: 6 },
+  icon: { backgroundColor: "#A5C3BF", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6 },
+  textBox: { backgroundColor: "white", borderRadius: 10, marginTop: 10, padding: 10, minHeight: 80 },
+  selectedRow: { flexDirection: "row", justifyContent: "space-between", marginVertical: 4 },
+  statusText: { marginLeft: 10, color: "white", fontSize: 12 },
+  logoutButton: {
+    backgroundColor: "#4B8E89",
+    paddingVertical: 12,
     borderRadius: 6,
-    marginVertical: 4,
-  },
-  selectedAllergy: {
-    backgroundColor: '#A5C3BF',
-  },
-  allergyText: {
-    color: '#333',
-  },
-  textBox: {
-    backgroundColor: 'white',
-    borderRadius: 10,
-    marginTop: 10,
-    padding: 10,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  allergyLabel: {
-    color: 'black',
-    fontWeight: 'bold',
-    flex: 1,
-  },
-  icon: {
-    backgroundColor: '#A5C3BF',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 6,
-    marginLeft: 10,
-  },
-  selectedRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginVertical: 4,
-  },
-  errorText: {
-    color: 'red',
-    marginTop: 8,
-    fontWeight: 'bold',
-  },
-  successText: {
-    color: 'green',
-    marginTop: 8,
-    fontWeight: 'bold',
-  },
-  rulesContainer: {
-    marginTop: 6,
-    marginBottom: 8,
-  },
-  ruleText: {
-    fontSize: 12,
-    color: '#222',
-    marginLeft: 4,
-  },
+    alignItems: "center",
+    marginTop: 20,
+  },
 });
