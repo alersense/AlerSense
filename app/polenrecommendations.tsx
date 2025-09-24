@@ -1,125 +1,150 @@
-// AirQualityModerateScreen.tsx
+// app/pollenrecommendations.tsx
+import { useLocalSearchParams } from "expo-router";
+import { useMemo } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { useRouter } from 'expo-router';
-import React from 'react';
-import { Image, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+type RecPack = {
+  title: string;
+  range: string;
+  bullets: string[];
+};
 
-export default function PollenHighScreen() {
-  const router = useRouter();
+const POLLEN_RECS: Record<"none" | "low" | "moderate" | "high" | "veryHigh", RecPack> = {
+  none: {
+    title: "None / Very Low",
+    range: "0",
+    bullets: [
+      "Outdoor activities are fine; pollen is negligible.",
+      "Ventilate your home freely if outdoor air is otherwise clean.",
+      "Continue routine meds as prescribed; no special precautions needed.",
+      "Sunglasses are optional but can improve comfort in wind.",
+      "Check forecasts if seasonal allergies typically flare for you.",
+    ],
+  },
+  low: {
+    title: "Low",
+    range: "1",
+    bullets: [
+      "Most people can be outside without symptoms.",
+      "If you’re sensitive, wear sunglasses and avoid rubbing your eyes.",
+      "After outdoor time, wash hands/face to remove pollen.",
+      "Consider changing shirts when you return indoors.",
+      "Keep windows cracked only during cleaner hours; otherwise use AC on recirculate.",
+    ],
+  },
+  moderate: {
+    title: "Moderate",
+    range: "2–3",
+    bullets: [
+      "Limit time outdoors during peak hours (often mid-morning).",
+      "Keep windows closed; use AC or a HEPA purifier if available.",
+      "Shower and change clothes after being outside to reduce indoor carry-in.",
+      "Wear a brimmed hat and sunglasses; consider a mask on windy days.",
+      "Use doctor-recommended antihistamines or nasal sprays if symptoms start.",
+    ],
+  },
+  high: {
+    title: "High",
+    range: "4",
+    bullets: [
+      "Minimize outdoor exposure; postpone lawn mowing or gardening.",
+      "Keep car and home windows closed; run cabin/home filters.",
+      "Mask (P2/N95) and wraparound sunglasses help on essential trips.",
+      "Rinse nasal passages with saline after returning indoors.",
+      "Avoid drying laundry outside (pollen sticks to fabrics).",
+    ],
+  },
+  veryHigh: {
+    title: "Very High",
+    range: "5",
+    bullets: [
+      "Stay indoors as much as possible; choose filtered indoor spaces.",
+      "Use HEPA filtration continuously in living/sleeping areas.",
+      "If you must go out, wear a well-fitting mask and eyewear; keep trips brief.",
+      "Follow your allergy action plan; seek medical advice if symptoms escalate.",
+      "Schedule outdoor chores for a different day or after heavy rain.",
+    ],
+  },
+};
+
+function pollenLevelKey(v: number): keyof typeof POLLEN_RECS {
+  if (v < 1) return "none";
+  if (v < 2) return "low";
+  if (v < 4) return "moderate";
+  if (v < 5) return "high";
+  return "veryHigh";
+}
+
+export default function PollenRecommendationsScreen() {
+  const params = useLocalSearchParams();
+  const pollenNow = useMemo(() => {
+    const raw = Array.isArray(params.pollen) ? params.pollen[0] : params.pollen;
+    const num = parseFloat(String(raw ?? ""));
+    return Number.isFinite(num) ? num : 3.0; // default
+  }, [params.pollen]);
+
+  const key = pollenLevelKey(pollenNow);
+  const pack = POLLEN_RECS[key];
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
-        {/* Logo */}
-        <Image source={require('../assets/logo.png')} style={styles.logo} />
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+      <Text style={styles.title}>Pollen Recommendations</Text>
 
-        {/* Geri Ok */}
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backArrow}>←</Text>
-        </TouchableOpacity>
-
-        {/* Kutu */}
-        <View style={styles.card}>
-          <Text style={styles.header}>Recommendation for today</Text>
-          <Text style={styles.uvIndex}>Today's Pollen Level: High (9–12)</Text>
-          <Text style={styles.warning}>
-            Pollen levels are high today and may cause symptoms in individuals with allergies. Please consider the following precautions:
-          </Text>
-
-          {/* Tikli Liste */}
-          <View style={styles.bulletContainer}>
-            <Text style={styles.bullet}>✔️ Limit outdoor activities, especially in the morning and on windy days.</Text>
-            <Text style={styles.bullet}>✔️ Change clothes and shower after being outdoors to remove pollen.</Text>
-            <Text style={styles.bullet}>✔️ Keep windows closed to prevent pollen from entering indoors.</Text>
-            <Text style={styles.bullet}>✔️ Use air purifiers or HVAC systems with proper filters.</Text>
-            <Text style={styles.bullet}>✔️ Wear sunglasses and a hat to reduce pollen contact with eyes and hair.</Text>
-            <Text style={styles.bullet}>✔️ Take allergy medications as prescribed by your doctor.</Text>
-            <Text style={styles.bullet}>✔️ Monitor symptoms such as sneezing, runny nose, itchy eyes, or congestion.</Text>
-          </View>
-        </View>
-      </ScrollView>
-
-      {/* Alt Menü */}
-      <View style={styles.bottomBar}>
-        <TouchableOpacity>
-          <Text style={styles.iconText}>👤</Text>
-        </TouchableOpacity>
+      <View style={styles.headerCard}>
+        <Text style={styles.headerLine}>
+          Current Pollen <Text style={styles.bold}>{pollenNow.toFixed(1)}/5</Text> —{" "}
+          <Text style={styles.bold}>{pack.title}</Text> ({pack.range})
+        </Text>
+        <Text style={styles.subtle}>Advice adapts automatically as pollen levels change.</Text>
       </View>
-    </SafeAreaView>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>
+          {pack.title} ({pack.range})
+        </Text>
+        {pack.bullets.map((b, i) => (
+          <View key={i} style={styles.bulletRow}>
+            <Text style={styles.bulletDot}>•</Text>
+            <Text style={styles.bulletText}>{b}</Text>
+          </View>
+        ))}
+      </View>
+
+      <Text style={styles.disclaimer}>This content is educational and not medical advice.</Text>
+    </ScrollView>
   );
 }
 
+/* ---------------- Styles ---------------- */
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#7DAAA5',
+  container: { flex: 1, backgroundColor: "#7DAAA5" },
+  title: {
+    color: "#fff",
+    fontWeight: "800",
+    fontSize: 20,
+    textAlign: "center",
+    marginTop: 12,
+    marginBottom: 8,
   },
-  scrollContainer: {
-    alignItems: 'center',
-    padding: 20,
-    paddingTop: 0,
+  headerCard: {
+    backgroundColor: "#ffffff",
+    marginHorizontal: 16,
+    borderRadius: 12,
+    padding: 14,
   },
-  backButton: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    zIndex: 10,
-  },
-  backArrow: {
-    fontSize: 24,
-    color: '#000',
-  },
-  logo: {
-    width: 90,
-    height: 90,
-    resizeMode: 'contain',
-    marginTop: 10,
-    marginBottom: 20,
-  },
+  headerLine: { color: "#2b2b2b", fontSize: 16 },
+  bold: { fontWeight: "700" },
+  subtle: { color: "#6f6f6f", fontSize: 12, marginTop: 4 },
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 6,
-    padding: 18,
-    width: '100%',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
+    backgroundColor: "#ffffff",
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 12,
+    padding: 16,
   },
-  header: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    marginBottom: 8,
-    color: '#1f3e39',
-  },
-  uvIndex: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 8,
-    color: '#1f3e39',
-  },
-  warning: {
-    fontSize: 12,
-    marginBottom: 12,
-    color: '#1f3e39',
-  },
-  bulletContainer: {
-    gap: 12,
-    paddingTop: 8,
-    alignItems: 'flex-start',
-  },
-  bullet: {
-    fontSize: 16,
-    color: '#1f3e39',
-    lineHeight: 24,
-  },
-  bottomBar: {
-    backgroundColor: '#5E958A',
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  iconText: {
-    fontSize: 22,
-  },
+  cardTitle: { fontWeight: "700", marginBottom: 10, color: "#2b2b2b", fontSize: 16 },
+  bulletRow: { flexDirection: "row", marginBottom: 8, alignItems: "flex-start" },
+  bulletDot: { width: 18, color: "#2b8a7e", fontSize: 16, lineHeight: 20 },
+  bulletText: { flex: 1, color: "#333", lineHeight: 20 },
+  disclaimer: { color: "#eaf5f3", textAlign: "center", marginTop: 10, fontSize: 12 },
 });
