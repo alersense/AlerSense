@@ -33,7 +33,7 @@ export default function SignInScreen() {
 
       // Artık token SecureStore’da, /me çağrılıp user(city) state’e yazıldı.
       // İstediğin route’a götür:
-      router.replace("/");            // ana sayfan (örn: app/(tabs)/index.tsx)
+      router.replace("/mainpagee");            // ana sayfan (örn: app/(tabs)/index.tsx)
       // veya: router.replace("/mainpagee");
     } catch (err: any) {
       Alert.alert("Login failed", err?.message ?? "Invalid credentials");

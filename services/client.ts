@@ -1,29 +1,45 @@
 // services/client.ts
-export const API_URL =
-  (process.env.EXPO_PUBLIC_API_URL || "http://192.168.2.69:3333").replace(/\/+$/, "");
 
-type Json = Record<string, unknown> | unknown[] | string | number | boolean | null;
 
-function joinURL(base: string, path: string) {
-  const p = path.startsWith("/") ? path : `/${path}`;
-  return `${base}${p}`;
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL).replace(/\/+$/, "");
+
+function normalizeBase(u: string) {
+  return (u || "").replace(/\s+/g, "").replace(/\/+$/, "");
 }
 
+
+// Basit tip
+type Json = Record<string, unknown> | unknown[] | string | number | boolean | null;
+
+// /path birleşimi: çift slash engelle
+function joinURL(base: string, path: string) {
+  const b = normalizeBase(base);
+  const p = path.startsWith("/") ? path : `/${path}`;
+  return `${b}${p}`.replace(/([^:]\/)\/+/g, "$1");
+}
+
+// Body parse: tek sefer oku → JSON ise parse et, değilse text döndür
 async function parseBody(res: Response) {
-  // 204 veya boş gövde durumları
-  if (res.status === 204 || res.headers.get("content-length") === "0") return null;
-  const ct = res.headers.get("content-type") || "";
-  if (ct.includes("application/json")) {
+  // İçeriksiz tipik durumlar
+  if ([204, 205, 304].includes(res.status)) return null;
+
+  const ct = (res.headers.get("content-type") || "").toLowerCase();
+
+  // Bazı sunucular chunked gönderir, content-length gelmeyebilir: her zaman text oku
+  const text = await res.text().catch(() => "");
+
+  if (!text) return null;
+
+  if (ct.includes("application/json") || ct.includes("+json")) {
     try {
-      return await res.json();
+      return JSON.parse(text);
     } catch {
-      // Sunucu JSON başlığı atıp boş/bozuk döndüyse:
-      const text = await res.text().catch(() => "");
-      return text || null;
+      // JSON başlığı var ama bozuk/boş geldi → düz metni ver
+      return text;
     }
   }
-  // JSON değilse düz metin döndür
-  return await res.text().catch(() => null);
+
+  return text; // JSON değilse düz metin
 }
 
 export type ApiOptions = RequestInit & {
@@ -35,25 +51,32 @@ export async function api<T = Json>(path: string, opts: ApiOptions = {}): Promis
   const { token, timeoutMs = 15000, headers: h, ...rest } = opts;
 
   const headers: Record<string, string> = {
+    Accept: "application/json",
     "Content-Type": "application/json",
     ...(h as Record<string, string>),
   };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   const url = joinURL(API_URL, path);
+
   const ac = new AbortController();
-  const id = setTimeout(() => ac.abort(), timeoutMs);
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
 
   try {
     const res = await fetch(url, { ...rest, headers, signal: ac.signal });
     const body = await parseBody(res);
+
     if (!res.ok) {
-      const msg = typeof body === "string" ? body : (body as any)?.error || "";
-      throw new Error(`${res.status} ${res.statusText}${msg ? ` - ${msg}` : ""}`);
+      // Sunucu bir hata mesajı döndürdüyse yakala
+      const serverMsg =
+        (typeof body === "string" ? body : (body as any)?.error || (body as any)?.message) || "";
+      const pretty = `${res.status} ${res.statusText}${serverMsg ? ` - ${serverMsg}` : ""}`;
+      throw new Error(pretty);
     }
+
     return body as T;
   } finally {
-    clearTimeout(id);
+    clearTimeout(timer);
   }
 }
 
@@ -62,10 +85,25 @@ export const apiGet = <T = Json>(path: string, opts: ApiOptions = {}) =>
   api<T>(path, { ...opts, method: "GET" });
 
 export const apiPost = <T = Json>(path: string, body?: unknown, opts: ApiOptions = {}) =>
-  api<T>(path, { ...opts, method: "POST", body: body ? JSON.stringify(body) : undefined });
+  api<T>(path, {
+    ...opts,
+    method: "POST",
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
 
-export const apiPut =  <T = Json>(path: string, body?: unknown, opts: ApiOptions = {}) =>
-  api<T>(path, { ...opts, method: "PUT", body: body ? JSON.stringify(body) : undefined });
+export const apiPut = <T = Json>(path: string, body?: unknown, opts: ApiOptions = {}) =>
+  api<T>(path, {
+    ...opts,
+    method: "PUT",
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
 
-export const apiDel =  <T = Json>(path: string, opts: ApiOptions = {}) =>
+export const apiPatch = <T = Json>(path: string, body?: unknown, opts: ApiOptions = {}) =>
+  api<T>(path, {
+    ...opts,
+    method: "PATCH",
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+export const apiDel = <T = Json>(path: string, opts: ApiOptions = {}) =>
   api<T>(path, { ...opts, method: "DELETE" });
