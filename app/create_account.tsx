@@ -3,7 +3,6 @@ import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
   Image,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,55 +10,54 @@ import {
   TouchableOpacity,
   View
 } from "react-native";
+import { checkEmail } from "../services/auth"; // ✅ email kontrol servisi
+
+type EmailStatus = "idle" | "checking" | "available" | "taken";
 
 export default function RegisterScreen() {
   const router = useRouter();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [emailStatus, setEmailStatus] = useState<EmailStatus>("idle");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
   const [messageColor, setMessageColor] = useState("red");
+  const [loading, setLoading] = useState(false);
 
-  // Telefonla test ediyorsun: Mac'inin LAN IP'si (telefondan /health gördüğün IP)
-const API_URL =
-Platform.OS === "ios" || Platform.OS === "android"
-? "http://172.20.10.2:3333"   // Mac’inin LAN IP’si
-: "http://localhost:3333";
-
-console.log("API_URL =", API_URL);
-
-const postJSON = async (url: string, body: any, ms = 8000) => {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), ms);
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: ctrl.signal,
-    });
-    const data = await res.json().catch(() => ({} as any));
-    if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
-    return data;
-  } finally {
-    clearTimeout(t);
-  }
-};
-
-  // Şifre kriter kontrolü
-  const lengthOk = password.length >= 5;
+  // Şifre kriter kontrolü (8 karaktere çekildi)
+  const lengthOk = password.length >= 8;
   const hasUpper = /[A-Z]/.test(password);
   const hasLower = /[a-z]/.test(password);
   const hasDigit = /[0-9]/.test(password);
+  const checkmark = (c: boolean) => (c ? "✅" : "❌");
 
-  const checkmark = (condition: boolean) => (condition ? "✅" : "❌");
+  async function onEmailBlur() {
+    const trimmed = email.trim().toLowerCase();
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
+    if (!trimmed || !emailOk) { setEmailStatus("idle"); return; }
+    try {
+      setEmailStatus("checking");
+      const res = await checkEmail(trimmed);
+      setEmailStatus(res?.exists ? "taken" : "available");
+      if (res?.exists) {
+        setMessageColor("red");
+        setMessage("This email is already registered.");
+      } else if (message === "This email is already registered.") {
+        setMessage("");
+      }
+    } catch {
+      setEmailStatus("idle"); // ağ hatasında formu kilitleme
+    }
+  }
 
   const handleContinue = async () => {
+    if (loading) return;
+
     const trimmedEmail = email.trim().toLowerCase();
     const name = fullName.trim();
-  
+
     if (!name || !trimmedEmail || !password || !confirmPassword) {
       setMessageColor("red"); setMessage("Please fill in all fields"); return;
     }
@@ -68,35 +66,37 @@ const postJSON = async (url: string, body: any, ms = 8000) => {
     if (password !== confirmPassword) {
       setMessageColor("red"); setMessage("Passwords do not match"); return;
     }
-    const lengthOk = password.length >= 5;
-    const hasUpper = /[A-Z]/.test(password);
-    const hasLower = /[a-z]/.test(password);
-    const hasDigit = /[0-9]/.test(password);
     if (!lengthOk || !hasUpper || !hasLower || !hasDigit) {
       setMessageColor("red"); setMessage("Password does not meet the required criteria"); return;
     }
-  
-    setMessage("");            
-    router.push({
-      pathname: "/create_account_continue",
-      params: { name, email: trimmedEmail, password }, 
-    });  
+
+    setLoading(true);
+    try {
+      // Yarış durumlarına karşı son kontrol
+      const exists = await checkEmail(trimmedEmail).then(r => r?.exists).catch(() => false);
+      if (exists) {
+        setEmailStatus("taken");
+        setMessageColor("red");
+        setMessage("This email is already registered.");
+        return;
+      }
+
+      setMessage("");
+      router.push({
+        pathname: "/create_account_continue",
+        params: { name, email: trimmedEmail, password },
+      });
+    } finally {
+      setLoading(false);
+    }
   };
-  
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Logo */}
         <View style={styles.logoContainer}>
-          <Image
-            source={require("../assets/logo.png")}
-            style={styles.logo}
-            resizeMode="contain"
-          />
+          <Image source={require("../assets/logo.png")} style={styles.logo} resizeMode="contain" />
           <Text style={styles.logoText}>AlerSense</Text>
         </View>
 
@@ -109,6 +109,8 @@ const postJSON = async (url: string, body: any, ms = 8000) => {
           placeholderTextColor="#555"
           value={fullName}
           onChangeText={setFullName}
+          autoCapitalize="words"
+          autoCorrect={false}
         />
 
         <TextInput
@@ -117,8 +119,14 @@ const postJSON = async (url: string, body: any, ms = 8000) => {
           placeholderTextColor="#555"
           keyboardType="email-address"
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(t) => { setEmail(t); setEmailStatus("idle"); }}
+          onBlur={onEmailBlur}
+          autoCapitalize="none"
+          autoCorrect={false}
         />
+        {emailStatus === "checking" && <Text style={{ color: "#eee", marginBottom: 6 }}>Checking email…</Text>}
+        {emailStatus === "available" && <Text style={{ color: "#9BE09B", marginBottom: 6 }}>This email is available ✓</Text>}
+        {emailStatus === "taken" && <Text style={{ color: "#ffb3b3", marginBottom: 6 }}>This email is already registered.</Text>}
 
         <TextInput
           style={styles.input}
@@ -140,7 +148,7 @@ const postJSON = async (url: string, body: any, ms = 8000) => {
 
         {/* Şifre kriterleri */}
         <View style={styles.rulesContainer}>
-          <Text style={styles.ruleText}>{checkmark(lengthOk)} At least 5 characters</Text>
+          <Text style={styles.ruleText}>{checkmark(lengthOk)} At least 8 characters</Text>
           <Text style={styles.ruleText}>{checkmark(hasUpper)} Contains uppercase letter</Text>
           <Text style={styles.ruleText}>{checkmark(hasLower)} Contains lowercase letter</Text>
           <Text style={styles.ruleText}>{checkmark(hasDigit)} Contains a number</Text>
@@ -154,10 +162,12 @@ const postJSON = async (url: string, body: any, ms = 8000) => {
         ) : null}
 
         {/* Continue button */}
-
-
-        <TouchableOpacity style={styles.continueButton} onPress={handleContinue}>
-          <Text style={styles.continueText}>Continue</Text>
+        <TouchableOpacity
+          style={[styles.continueButton, (loading || emailStatus === "checking" || emailStatus === "taken") && { opacity: 0.6 }]}
+          onPress={handleContinue}
+          disabled={loading || emailStatus === "checking" || emailStatus === "taken"}
+        >
+          <Text style={styles.continueText}>{loading ? "Please wait..." : "Continue"}</Text>
         </TouchableOpacity>
 
         {/* Login link */}
@@ -178,74 +188,17 @@ const postJSON = async (url: string, body: any, ms = 8000) => {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#7DAAA5",
-  },
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: "center",
-    paddingHorizontal: 16,
-    paddingBottom: 80,
-  },
-  logoContainer: {
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  logo: {
-    width: 100,
-    height: 100,
-  },
-  logoText: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "white",
-    marginTop: 8,
-  },
-  title: {
-    textAlign: "center",
-    fontSize: 16,
-    color: "white",
-    marginBottom: 20,
-  },
-  input: {
-    backgroundColor: "white",
-    color: "#000",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    marginBottom: 12,
-  },
-  continueButton: {
-    backgroundColor: "#448f88",
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: "center",
-    marginTop: 10,
-  },
-  continueText: {
-    color: "white",
-    fontWeight: "bold",
-  },
-  loginRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    marginTop: 14,
-  },
-  bottomBar: {
-    position: "absolute",
-    bottom: 20,
-    left: 0,
-    right: 0,
-    alignItems: "center",
-  },
-  rulesContainer: {
-    marginTop: 6,
-    marginBottom: 8,
-  },
-  ruleText: {
-    fontSize: 12,
-    color: "#222",
-    marginLeft: 4,
-  },
+  container: { flex: 1, backgroundColor: "#7DAAA5" },
+  scrollContent: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 16, paddingBottom: 80 },
+  logoContainer: { alignItems: "center", marginBottom: 20 },
+  logo: { width: 100, height: 100 },
+  logoText: { fontSize: 18, fontWeight: "bold", color: "white", marginTop: 8 },
+  title: { textAlign: "center", fontSize: 16, color: "white", marginBottom: 20 },
+  input: { backgroundColor: "white", color: "#000", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8, marginBottom: 12 },
+  continueButton: { backgroundColor: "#448f88", paddingVertical: 12, borderRadius: 8, alignItems: "center", marginTop: 10 },
+  continueText: { color: "white", fontWeight: "bold" },
+  loginRow: { flexDirection: "row", justifyContent: "center", marginTop: 14 },
+  bottomBar: { position: "absolute", bottom: 20, left: 0, right: 0, alignItems: "center" },
+  rulesContainer: { marginTop: 6, marginBottom: 8 },
+  ruleText: { fontSize: 12, color: "#222", marginLeft: 4 },
 });

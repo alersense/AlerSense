@@ -2,7 +2,8 @@ import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
   DynamoDBDocumentClient,
   PutCommand,
-  ScanCommand
+  ScanCommand,
+  UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
 import bcrypt from "bcrypt";
 import cors from "cors";
@@ -11,6 +12,12 @@ import dotenv from "dotenv";
 import express from "express";
 
 dotenv.config();
+console.log(
+  "ENV CHECK → USERS_TABLE=",
+  process.env.DDB_TABLE_USERS,
+  "AWS_REGION=",
+  process.env.AWS_REGION
+);
 
 const app = express();
 app.use(express.json());
@@ -20,6 +27,7 @@ app.use(cors());
 app.use((req, _res, next) => {
   const safeBody: any = { ...req.body };
   if (safeBody?.password) safeBody.password = "***";
+  if (safeBody?.newPassword) safeBody.newPassword = "***";
   console.log(`${req.method} ${req.path}`, { query: req.query, body: safeBody });
   next();
 });
@@ -34,9 +42,34 @@ const ddb = DynamoDBDocumentClient.from(ddbClient);
 const USERS_TABLE = process.env.DDB_TABLE_USERS!;
 const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 
-// --------------------- REGISTER ---------------------
+// ---- küçük yardımcı: timeout'lı fetch (Node 18+ global fetch)
+async function fetchWithTimeout(url: string, ms = 12000) {
+  const ac = new AbortController();
+  const id = setTimeout(() => ac.abort(), ms);
+  try {
+    // @ts-ignore
+    const res = await fetch(url, { signal: ac.signal });
+    return res;
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+// --------------------- REGISTER --------------------
 app.post("/users", async (req, res) => {
-  const { name, email, password, age, allergies, conditions, location } = req.body || {};
+  const {
+    name,
+    email,
+    password,
+    age,
+    allergies,
+    conditions,
+    city,
+    location, // city alias
+    lat,
+    lon,
+  } = req.body || {};
+
   if (!name || !email || !password) {
     return res.status(400).json({ error: "name, email, password required" });
   }
@@ -72,9 +105,29 @@ app.post("/users", async (req, res) => {
   const normConditions = normalizeStringArray(conditions) ?? [];
   const normEmail = String(email).trim().toLowerCase();
   const normName = String(name).trim();
-  const normLocation = location ? String(location).trim() : undefined;
+
+  // şehir & coord
+  const rawCity = (city ?? location) ? String(city ?? location).trim() : "";
+  const cityNormalized = rawCity ? rawCity.toLowerCase() : undefined;
+  const normLat = Number.isFinite(Number(lat)) ? Number(lat) : undefined;
+  const normLon = Number.isFinite(Number(lon)) ? Number(lon) : undefined;
 
   try {
+    // duplicate email kontrol (küçük tabloda Scan yeterli)
+    const dupe = await ddb.send(
+      new ScanCommand({
+        TableName: USERS_TABLE,
+        FilterExpression: "#e = :e",
+        ExpressionAttributeNames: { "#e": "email" },
+        ExpressionAttributeValues: { ":e": normEmail },
+        ProjectionExpression: "user_id",
+        ConsistentRead: true,
+      })
+    );
+    if ((dupe.Count ?? 0) > 0) {
+      return res.status(409).json({ error: "Email already registered" });
+    }
+
     const hash = await bcrypt.hash(String(password), 12);
     const userId = randomUUID();
 
@@ -82,7 +135,6 @@ app.post("/users", async (req, res) => {
       new PutCommand({
         TableName: USERS_TABLE,
         Item: {
-          // Tablo PK'nız user_id olduğu için user_id şart
           user_id: userId,
           email: normEmail,
           name: normName,
@@ -91,17 +143,19 @@ app.post("/users", async (req, res) => {
           ...(normAge !== undefined ? { age: normAge } : {}),
           allergies: normAllergies,
           conditions: normConditions,
-          ...(normLocation ? { location: normLocation } : {}),
+          ...(rawCity ? { city: rawCity } : {}),
+          ...(cityNormalized ? { cityNormalized } : {}),
+          ...(normLat !== undefined ? { lat: normLat } : {}),
+          ...(normLon !== undefined ? { lon: normLon } : {}),
+          expoPushToken: null,
+          lastUvAlertAt: null,
         },
-        // email benzersizliği istiyorsanız GSI gerekir; burada sadece user_id'ye koşul koyabiliriz.
-        // Eğer tabloda email'i unique tutmak istiyorsanız: önce Scan ile email var mı kontrol edin.
         ConditionExpression: "attribute_not_exists(user_id)",
       })
     );
 
     return res.status(201).json({ ok: true, user: { email: normEmail, name: normName } });
   } catch (err: any) {
-    // ConditionalCheckFailedException sadece user_id çakışırsa olur (UUID olduğundan pratikte nadir)
     if (err?.name === "ConditionalCheckFailedException") {
       return res.status(409).json({ error: "User already exists" });
     }
@@ -110,11 +164,36 @@ app.post("/users", async (req, res) => {
   }
 });
 
+// ----------------------- EMAIL EXISTS -----------------------
+app.get("/users/exists", async (req, res) => {
+  try {
+    const e = String(req.query.email || "").trim().toLowerCase();
+    if (!e) return res.status(400).json({ exists: false, error: "email required" });
+
+    const out = await ddb.send(
+      new ScanCommand({
+        TableName: USERS_TABLE,
+        FilterExpression: "#e = :e",
+        ExpressionAttributeNames: { "#e": "email" },
+        ExpressionAttributeValues: { ":e": e },
+        ProjectionExpression: "user_id",
+        ConsistentRead: true,
+      })
+    );
+    const exists = (out.Items || []).length > 0;
+    return res.json({ exists });
+  } catch (err: any) {
+    console.error("GET /users/exists error:", err);
+    if (err?.code === "ETIMEDOUT" || err?.name === "TimeoutError") {
+      return res.status(504).json({ exists: false, error: "DynamoDB timeout" });
+    }
+    return res.status(500).json({ exists: false, error: "Server error" });
+  }
+});
+
 // ----------------------- GET USER BY EMAIL (opsiyonel) -----------------------
 app.get("/users/:email", async (req, res) => {
   try {
-    // PK user_id olduğu için doğrudan GetCommand kullanamayız.
-    // Küçük ölçekte Scan + Filter; prod'da email GSI önerilir.
     const keyEmail = String(req.params.email).trim().toLowerCase();
     const out = await ddb.send(
       new ScanCommand({
@@ -123,7 +202,7 @@ app.get("/users/:email", async (req, res) => {
         ExpressionAttributeNames: { "#e": "email", "#n": "name" },
         ProjectionExpression: "user_id, email, #n, user_joined_at",
         ExpressionAttributeValues: { ":e": keyEmail },
-        Limit: 1,
+        ConsistentRead: true,
       })
     );
 
@@ -151,32 +230,47 @@ app.post("/auth/login", async (req, res) => {
 
   try {
     const normEmail = String(email).trim().toLowerCase();
+    if (!normEmail) {
+      return res.status(400).json({ error: "email required" });
+    }
 
-    // Tablo PK: user_id. Email'e göre kullanıcıyı bulmak için Scan (küçük tabloda ok).
-    // Prod için: email üzerine GSI (IndexName: "email-index") + QueryCommand önerilir.
-    const out = await ddb.send(
-      new ScanCommand({
-        TableName: USERS_TABLE,
-        FilterExpression: "#e = :e",
-        ExpressionAttributeNames: {
-          "#e": "email",
-          "#n": "name",
-          "#loc": "location", // reserved keyword alias
-        },
-        ProjectionExpression:
-          "user_id, email, #n, password_hash, user_joined_at, age, #loc, allergies, conditions",
-        ExpressionAttributeValues: { ":e": normEmail },
-        Limit: 1,
-      })
-    );
+    // 🔎 DEBUG: DynamoDB scan paramlarını logla
+    const scanParams = {
+      TableName: USERS_TABLE,
+      FilterExpression: "#e = :e",
+      ExpressionAttributeNames: {
+        "#e": "email",
+        "#n": "name",
+        "#loc": "location",
+      },
+      ExpressionAttributeValues: { ":e": normEmail }, // ✅ KRİTİK: :e burada
+      ProjectionExpression:
+        "user_id, email, #n, password_hash, user_joined_at, age, #loc, allergies, conditions",
+      ConsistentRead: true,
+    } as const;
 
-    const user = out.Items?.[0] as any;
-    if (!user) {
+    console.log("LOGIN → Scan params:", {
+      FilterExpression: scanParams.FilterExpression,
+      EAN: scanParams.ExpressionAttributeNames,
+      EAV: scanParams.ExpressionAttributeValues,
+    });
+
+    const out = await ddb.send(new ScanCommand(scanParams));
+    const items = out.Items || [];
+    if (!items.length) {
       return res.status(401).json({ error: "Invalid email or password" });
     }
 
-    const ok = await bcrypt.compare(String(password), user.password_hash);
-    if (!ok) {
+    // Şifre hash’i gerçekten eşleşen kaydı bul
+    let user: any = null;
+    for (const u of items) {
+      if (u.password_hash && await bcrypt.compare(String(password), String(u.password_hash))) {
+        user = u;
+        break;
+      }
+    }
+
+    if (!user) {
       return res.status(401).json({ error: "Invalid email or password" });
     }
 
@@ -198,14 +292,59 @@ app.post("/auth/login", async (req, res) => {
     return res.status(500).json({ error: "Server error" });
   }
 });
+
+// --------------------- PUSH TOKEN KAYDETME ---------------------
+app.post("/me/push-token", async (req, res) => {
+  try {
+    const { email, token } = req.body || {};
+    if (!email || !token)
+      return res.status(400).json({ error: "email and token required" });
+
+    const normEmail = String(email).trim().toLowerCase();
+    const out = await ddb.send(
+      new ScanCommand({
+        TableName: USERS_TABLE,
+        FilterExpression: "#e = :e",
+        ExpressionAttributeNames: { "#e": "email" },
+        ExpressionAttributeValues: { ":e": normEmail },
+        ProjectionExpression: "user_id, expoPushToken",
+        ConsistentRead: true,
+      })
+    );
+    const user = out.Items?.[0] as any;
+    if (!user) return res.status(404).json({ error: "user not found" });
+
+    await ddb.send(
+      new UpdateCommand({
+        TableName: USERS_TABLE,
+        Key: { user_id: user.user_id },
+        UpdateExpression: "SET expoPushToken = :t, pushTokenUpdatedAt = :now",
+        ExpressionAttributeValues: {
+          ":t": String(token),
+          ":now": new Date().toISOString(),
+        },
+      })
+    );
+
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("POST /me/push-token error:", err);
+    return res.status(500).json({ error: "Server error" });
+  }
+});
+
 // --------------------- WEATHER & AIR QUALITY ---------------------
 const OM_FORECAST = "https://api.open-meteo.com/v1/forecast";
-const OM_AIR      = "https://air-quality-api.open-meteo.com/v1/air-quality";
+const OM_AIR = "https://air-quality-api.open-meteo.com/v1/air-quality";
 
 function qs(base: string, p: Record<string, string | number>) {
-  return base + "?" + new URLSearchParams(
-    Object.entries(p).map(([k, v]) => [k, String(v)])
-  ).toString();
+  return (
+    base +
+    "?" +
+    new URLSearchParams(
+      Object.entries(p).map(([k, v]) => [k, String(v)])
+    ).toString()
+  );
 }
 
 app.get("/indices", async (req, res) => {
@@ -226,16 +365,38 @@ app.get("/indices", async (req, res) => {
     const airUrl = qs(OM_AIR, {
       latitude: lat,
       longitude: lon,
-      hourly: "uv_index,uv_index_clear_sky,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen",
+      hourly:
+        "uv_index,uv_index_clear_sky,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen",
       timezone: "Europe/Istanbul",
     });
 
-    const [wRes, aRes] = await Promise.all([fetch(weatherUrl), fetch(airUrl)]);
-    if (!wRes.ok) throw new Error(`weather ${wRes.status}`);
-    if (!aRes.ok) throw new Error(`air ${aRes.status}`);
+    // timeout'lı/sağlam çağrı
+    const [wRes, aRes] = await Promise.allSettled([
+      fetchWithTimeout(weatherUrl, 12000),
+      fetchWithTimeout(airUrl, 12000),
+    ]);
 
-    const wJ = await wRes.json();
-    const aJ = await aRes.json();
+    if (wRes.status !== "fulfilled" || aRes.status !== "fulfilled") {
+      console.error("UPSTREAM TIMEOUT/NETWORK", { wRes, aRes });
+      return res.status(502).json({ error: "Upstream timeout" });
+    }
+
+    if (!wRes.value.ok || !aRes.value.ok) {
+      const wt = await wRes.value.text().catch(() => "");
+      const at = await aRes.value.text().catch(() => "");
+      console.error("UPSTREAM NON-OK", {
+        wStatus: wRes.value.status,
+        wt,
+        aStatus: aRes.value.status,
+        at,
+      });
+      return res
+        .status(502)
+        .json({ error: "Upstream error", weather: wRes.value.status, air: aRes.value.status });
+    }
+
+    const wJ = await wRes.value.json();
+    const aJ = await aRes.value.json();
 
     const times: string[] = aJ?.hourly?.time ?? [];
     let bestI = 0, bestDiff = Infinity, now = Date.now();
@@ -244,9 +405,9 @@ app.get("/indices", async (req, res) => {
       if (d < bestDiff) { bestDiff = d; bestI = i; }
     });
 
-    const uv     = aJ?.hourly?.uv_index?.[bestI] ?? 0;
+    const uv = aJ?.hourly?.uv_index?.[bestI] ?? 0;
     const pollen = aJ?.hourly?.grass_pollen?.[bestI] ?? 0;
-    const aqi    = 0;
+    const aqi = 0;
 
     res.json({ uv, aqi, pollen });
   } catch (e: any) {
@@ -254,5 +415,66 @@ app.get("/indices", async (req, res) => {
     res.status(500).json({ error: e.message || "internal error" });
   }
 });
+
+// --------------------- DEBUG ENDPOINTS (dev) ---------------------
+app.post("/debug/check-password", async (req, res) => {
+  const { email, password } = req.body || {};
+  if (!email || !password) return res.status(400).json({ error: "email and password required" });
+
+  const normEmail = String(email).trim().toLowerCase();
+
+  const out = await ddb.send(new ScanCommand({
+    TableName: USERS_TABLE,
+    FilterExpression: "#e = :e",
+    ExpressionAttributeNames: { "#e": "email" },
+    ExpressionAttributeValues: { ":e": normEmail },
+    ProjectionExpression: "user_id, email, user_joined_at, password_hash",
+    ConsistentRead: true,
+  }));
+
+  const items = out.Items || [];
+  const checks = await Promise.all(items.map(async (u: any) => ({
+    user_id: u.user_id,
+    user_joined_at: u.user_joined_at,
+    match: u.password_hash ? await bcrypt.compare(String(password), String(u.password_hash)) : false,
+  })));
+
+  const anyMatch = checks.some(c => c.match);
+  res.json({ count: items.length, anyMatch, checks });
+});
+
+app.post("/debug/set-password", async (req, res) => {
+  const { email, newPassword } = req.body || {};
+  if (!email || !newPassword) return res.status(400).json({ error: "email and newPassword required" });
+
+  const normEmail = String(email).trim().toLowerCase();
+
+  const out = await ddb.send(new ScanCommand({
+    TableName: USERS_TABLE,
+    FilterExpression: "#e = :e",
+    ExpressionAttributeNames: { "#e": "email" },
+    ExpressionAttributeValues: { ":e": normEmail },
+    ProjectionExpression: "user_id",
+    ConsistentRead: true,
+  }));
+
+  const items = out.Items || [];
+  if (!items.length) return res.status(404).json({ error: "user not found" });
+
+  const hash = await bcrypt.hash(String(newPassword), 12);
+
+  for (const u of items as any[]) {
+    await ddb.send(new UpdateCommand({
+      TableName: USERS_TABLE,
+      Key: { user_id: u.user_id },
+      UpdateExpression: "SET password_hash = :h",
+      ExpressionAttributeValues: { ":h": hash },
+    }));
+  }
+
+  res.json({ ok: true, updated: items.length, users: items.map((x: any) => x.user_id) });
+});
+
+// --------------------- START SERVER ---------------------
 const port = Number(process.env.PORT) || 3333;
 app.listen(port, "0.0.0.0", () => console.log(`Backend running on port ${port}`));

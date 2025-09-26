@@ -1,127 +1,62 @@
 // frontend/mainpagee.tsx
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useRouter } from "expo-router";
+import React from "react";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { PollenIndexBar, UVIndexBar } from "../components/Indicators";
 import RoundMeter from "../components/RoundMeter";
 
-// Eğer globalde export ediyorsan buradan al:
-import { API_URL } from "../services/client"; // yoksa kendi yoluna göre düzelt
-
-type IndicesResp = {
-  uv: number;      // 0..11+
-  aqi: number;     // 0..500
-  pollen: number;  // 0..5
-};
-
 export default function HomeScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ name?: string; lat?: string; lon?: string }>();
 
-  // route paramlarından gelen değerleri parse et
-  const userName = params?.name || "User";
-  const { lat, lon } = useMemo(() => {
-    const latNum = params?.lat ? Number(params.lat) : NaN;
-    const lonNum = params?.lon ? Number(params.lon) : NaN;
-    return {
-      lat: Number.isFinite(latNum) ? latNum : undefined,
-      lon: Number.isFinite(lonNum) ? lonNum : undefined,
-    };
-  }, [params?.lat, params?.lon]);
-
-  const [uv, setUv] = useState<number | null>(null);
-  const [aqi, setAqi] = useState<number | null>(null);
-  const [pollen, setPollen] = useState<number | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
-
-  useEffect(() => {
-    // lat/lon geldiyse verileri çek
-    if (lat == null || lon == null) return;
-    const ac = new AbortController();
-
-    async function fetchIndices() {
-      try {
-        setLoading(true);
-
-        // Backend endpoint’ini kendi yapına göre ayarla:
-        // Örn 1 (tek endpoint): GET /indices?lat=&lon=
-        // Örn 2 (ayrı ayrı): /weather, /uv, /pollen ...
-        const res = await fetch(`${API_URL}/indices?lat=${lat}&lon=${lon}`, {
-          method: "GET",
-          signal: ac.signal,
-        });
-
-        // Eğer sen loglarında “Open-Meteo sample”/“UV & Pollen sample” diyorsa
-        // backend zaten tek endpointten dönüyor olabilir. Gerekirse burayı uyarlarsın.
-        const data: Partial<IndicesResp> = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error((data as any)?.error || `HTTP ${res.status}`);
-
-        // null/undefined gelirse UI kırılmasın diye sayılara coerce et
-        setUv(Number.isFinite(Number(data.uv)) ? Number(data.uv) : 0);
-        setAqi(Number.isFinite(Number(data.aqi)) ? Number(data.aqi) : 0);
-        setPollen(Number.isFinite(Number(data.pollen)) ? Number(data.pollen) : 0);
-      } catch (err: any) {
-        if (err?.name !== "AbortError") {
-          Alert.alert("Data fetch failed", err?.message ?? "Unknown error");
-        }
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchIndices();
-    return () => ac.abort();
-  }, [lat, lon]);
-
-  // Yükleniyorsa veya değerler henüz gelmediyse küçük bir loader göster
-  const showSkeleton = loading || uv === null || aqi === null || pollen === null;
+  // TODO: Bu örnek değerleri API’den gelen state ile değiştir.
+  const uv = 6.4;       // 0–11+ (bizim bar max 12'ye ölçekliyor)
+  const aqi = 82;       // 0–500
+  const pollen = 3.2;   // 0–5
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-      <Text style={styles.welcomeText}>Welcome back, {userName}!</Text>
+      {/* Hoş geldiniz */}
+      <Text style={styles.welcomeText}>Welcome Back!</Text>
 
+      {/* UV Index Kartı */}
       <IndexCard
         title="UV Index"
         onRecommendationsPress={() => router.push("/uvindexrecommendations")}
         onDetailsPress={() => router.push("/uvindexdetails")}
       >
-        {showSkeleton ? <Loader /> : <UVIndexBar value={uv!} />}
+        <UVIndexBar value={uv} />
       </IndexCard>
 
+      {/* Air Quality Index Kartı */}
       <IndexCard
-        title="Air Quality Index"
-        onRecommendationsPress={() => router.push("/airqualityrecommendations")}
-        onDetailsPress={() => router.push("/airqualitydetails")}
-      >
-        {showSkeleton ? <Loader /> : <RoundMeter value={aqi!} />}
-      </IndexCard>
+  title="Air Quality Index"
+  onRecommendationsPress={() => router.push("/airqualityrecommendations")}
+  onDetailsPress={() => router.push("/airqualitydetails")}
+>
+  <RoundMeter value={aqi} />  {/* aqi: 0..500 */}
+</IndexCard>
 
+
+      {/* Pollen Index Kartı */}
       <IndexCard
         title="Pollen Index"
         onRecommendationsPress={() => router.push("/polenrecommendations")}
         onDetailsPress={() => router.push("/polendetails")}
       >
-        {showSkeleton ? <Loader /> : <PollenIndexBar value={pollen!} />}
+        <PollenIndexBar value={pollen} />
       </IndexCard>
 
+      {/* Günlük rapor butonu */}
       <TouchableOpacity style={styles.dailyReportButton} onPress={() => router.push("/dailyreports")}>
         <Text style={styles.dailyReportText}>See the daily report</Text>
       </TouchableOpacity>
 
+      {/* Alt bar (profil simgesi) */}
       <View style={styles.bottomBar}>
         <Ionicons name="person-circle" size={36} color="white" />
       </View>
     </ScrollView>
-  );
-}
-
-/* ----------------- Küçük Loader ----------------- */
-function Loader() {
-  return (
-    <View style={{ paddingVertical: 8, alignItems: "center" }}>
-      <ActivityIndicator />
-    </View>
   );
 }
 
@@ -137,6 +72,8 @@ function IndexCard({ title, children, onRecommendationsPress, onDetailsPress }: 
   return (
     <View style={styles.card}>
       <Text style={styles.cardTitle}>{title}</Text>
+
+      {/* gösterge alanı */}
       <View style={{ marginBottom: 12 }}>{children}</View>
 
       <View style={styles.buttonRow}>

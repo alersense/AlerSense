@@ -1,5 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
+import * as SecureStore from "expo-secure-store"; // opsiyonel: token saklamak için
 import React, { useEffect, useState } from "react";
+import { register } from "../services/auth"; // ✅ servisi kullan
 import { geocodeCity } from "../services/geocode";
 import { setCoords } from "../services/openMeteo";
 
@@ -20,28 +22,23 @@ import DropDownPicker from "react-native-dropdown-picker";
 export default function CreateAccountContinue() {
   const router = useRouter();
 
-  // RegisterScreen’den gelen parametreler
-  const { name, email, password } = useLocalSearchParams<{
-    name: string;
-    email: string;
-    password: string;
-  }>();
+  // ⚠️ useLocalSearchParams güvenli okuma
+  const raw = useLocalSearchParams();
+  const name = Array.isArray(raw.name) ? raw.name[0] : (raw.name as string | undefined);
+  const email = Array.isArray(raw.email) ? raw.email[0] : (raw.email as string | undefined);
+  const password = Array.isArray(raw.password) ? raw.password[0] : (raw.password as string | undefined);
 
-  // Parametreler yoksa geri yönlendir
+  // Parametreler yoksa geri yönlendir (register'a dön)
   useEffect(() => {
     if (!name || !email || !password) {
       Alert.alert("Missing info", "Please fill account details first.");
-      router.replace({
-        pathname: "/mainpagee",
-        params: { name: name },
-      });
+      router.replace("/create_account");
     }
   }, [name, email, password]);
 
   const [location, setLocation] = useState("");
   const [age, setAge] = useState("");
 
-  // Allergy dropdown
   const [allergyOpen, setAllergyOpen] = useState(false);
   const [allergyValue, setAllergyValue] = useState<string[]>([]);
   const [allergyItems, setAllergyItems] = useState([
@@ -57,7 +54,6 @@ export default function CreateAccountContinue() {
     { label: "Mold", value: "mold" },
   ]);
 
-  // Condition dropdown
   const [conditionOpen, setConditionOpen] = useState(false);
   const [conditionValue, setConditionValue] = useState<string[]>([]);
   const [conditionItems, setConditionItems] = useState([
@@ -72,97 +68,102 @@ export default function CreateAccountContinue() {
     { label: "Dust Allergy", value: "dust_allergy" },
     { label: "Skin Rash", value: "skin_rash" },
   ]);
-  
-  const API_URL =
-    Platform.OS === "ios" || Platform.OS === "android"
-      ? "http://172.20.10.2:3333"
-      : "http://localhost:3333";
+
+  // ✅ double-submit koruması
+  const [loading, setLoading] = useState(false);
 
   const handleContinue = async () => {
+    if (loading) return;
+    setLoading(true);
+
     const numericAge = parseInt(age, 10);
     if (isNaN(numericAge) || numericAge < 1 || numericAge > 120) {
+      setLoading(false);
       Alert.alert("Invalid Age", "Please enter a valid age between 1 and 120.");
       return;
     }
+    if (!password || password.length < 8) {
+      setLoading(false);
+      Alert.alert("Weak password", "Password must be at least 8 characters.");
+      return;
+    }
+
+    // 1) Geocode — hata olursa akışı kırma
+    let coords: { lat: number; lon: number } | null = null;
+    if (location?.trim()) {
+      try {
+        coords = await geocodeCity(location.trim());
+        if (coords) setCoords(coords.lat, coords.lon);
+      } catch {
+        // Geocode çalışmasa da kayıt yapılabilir; sadece koordinatsız devam.
+        coords = null;
+      }
+    }
+
+    // 2) Payload
+    const payload: any = {
+      name,
+      email: String(email).trim().toLowerCase(),
+      password,
+      age: numericAge,
+      allergies: allergyValue,
+      conditions: conditionValue,
+      city: location.trim(),
+    };
+    if (coords) {
+      payload.lat = coords.lat;
+      payload.lon = coords.lon;
+    }
 
     try {
-      // 1) Şehirden tek sefer geocode
-      const coords = location ? await geocodeCity(location) : null;
-      if (coords) setCoords(coords.lat, coords.lon);
-      // 2) Payload’a city + lat/lon ekle
-      const payload = {
-        name,
-        email,
-        password,
-        age: numericAge,
-        allergies: allergyValue,
-        conditions: conditionValue,
-        city: location,                 // backend’in /me’de city dönsün
-        lat: coords?.lat ?? null,       // koordinatlar backend’e de gitsin (opsiyonel)
-        lon: coords?.lon ?? null,
-      };
+      // 3) Kayıt isteği — servis üzerinden
+      const { token, user } = await register(payload);
 
-      console.log("➡️ Sending payload:", payload);
-      if (coords) {
-        console.log("Geocoded coords:", coords);
-      } else if (location) {
-        console.log("Geocoding failed for:", location);
-      }
+      // (opsiyonel) token sakla
+      if (token) await SecureStore.setItemAsync("token", token);
 
-      // 3) Kayıt isteği
-      const res = await fetch(`${API_URL}/users`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      Alert.alert("Account created", `${user?.name ?? name} (${user?.email ?? email})`);
 
-      Alert.alert("Account created", `${data.user.name} (${data.user.email})`);
-
-      // 4) İstersen lat/lon’u route paramıyla Home’a da taşı (hemen kullanmak için)
+      // 4) Yönlendir
       router.replace({
         pathname: "/mainpagee",
         params: {
-          name: data.user.name,
+          name: user?.name ?? name ?? "",
           lat: coords?.lat?.toString() ?? "",
           lon: coords?.lon?.toString() ?? "",
         },
       });
     } catch (e: any) {
-      Alert.alert("Create failed", e.message);
+      const msg = String(e?.message || e);
+
+      if (msg.includes("409")) {
+        Alert.alert("Email in use", "This email is already registered.");
+      } else if (msg.includes("Network")) {
+        Alert.alert("Network", "Please check your internet connection and try again.");
+      } else {
+        Alert.alert("Create failed", msg);
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Logo */}
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.logoContainer}>
-          <Image
-            source={require("../assets/logo.png")}
-            style={styles.logo}
-            resizeMode="contain"
-          />
+          <Image source={require("../assets/logo.png")} style={styles.logo} resizeMode="contain" />
           <Text style={styles.logoText}>AlerSense</Text>
         </View>
 
-        {/* Location */}
         <TextInput
           style={styles.input}
-          placeholder="Location"
+          placeholder="Location (optional)"
           placeholderTextColor="#888"
           value={location}
           onChangeText={setLocation}
         />
 
-        {/* Age */}
         <TextInput
           style={styles.input}
           placeholder="Age"
@@ -173,7 +174,6 @@ export default function CreateAccountContinue() {
           maxLength={3}
         />
 
-        {/* Allergy dropdown */}
         <View style={{ zIndex: 3000, width: "100%", marginBottom: 12 }}>
           <Text style={styles.label}>I am allergic to ...</Text>
           <DropDownPicker
@@ -192,7 +192,6 @@ export default function CreateAccountContinue() {
           />
         </View>
 
-        {/* Condition dropdown */}
         <View style={{ zIndex: 2000, width: "100%", marginBottom: 12 }}>
           <Text style={styles.label}>I have...</Text>
           <DropDownPicker
@@ -211,9 +210,8 @@ export default function CreateAccountContinue() {
           />
         </View>
 
-        {/* Continue Button */}
-        <TouchableOpacity style={styles.continueButton} onPress={handleContinue}>
-          <Text style={styles.continueButtonText}>Continue</Text>
+        <TouchableOpacity style={styles.continueButton} onPress={handleContinue} disabled={loading}>
+          <Text style={styles.continueButtonText}>{loading ? "Please wait..." : "Continue"}</Text>
         </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -227,20 +225,9 @@ const styles = StyleSheet.create({
     padding: 20,
     justifyContent: "center",
   },
-  logoContainer: {
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  logoText: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "white",
-    marginTop: 8,
-  },
-  logo: {
-    width: 100,
-    height: 100,
-  },
+  logoContainer: { alignItems: "center", marginBottom: 20 },
+  logoText: { fontSize: 18, fontWeight: "bold", color: "white", marginTop: 8 },
+  logo: { width: 100, height: 100 },
   input: {
     width: "100%",
     backgroundColor: "white",
@@ -249,19 +236,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     fontSize: 16,
   },
-  label: {
-    color: "white",
-    fontSize: 14,
-    marginBottom: 4,
-  },
-  dropdown: {
-    width: "100%",
-    borderColor: "#ccc",
-    borderRadius: 8,
-  },
-  dropdownContainer: {
-    borderColor: "#ccc",
-  },
+  label: { color: "white", fontSize: 14, marginBottom: 4 },
+  dropdown: { width: "100%", borderColor: "#ccc", borderRadius: 8 },
+  dropdownContainer: { borderColor: "#ccc" },
   continueButton: {
     width: "100%",
     backgroundColor: "#448f88",
@@ -269,10 +246,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: "center",
     marginTop: 20,
+    opacity: 1,
   },
-  continueButtonText: {
-    color: "white",
-    fontSize: 16,
-    fontWeight: "bold",
-  },
+  continueButtonText: { color: "white", fontSize: 16, fontWeight: "bold" },
 });
