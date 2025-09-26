@@ -1,6 +1,6 @@
 // app/signin.tsx  (veya mevcut SignInScreen dosyan)
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -33,8 +33,14 @@ export default function SignInScreen() {
 
       // Artık token SecureStore’da, /me çağrılıp user(city) state’e yazıldı.
       // İstediğin route’a götür:
-      router.replace("/mainpagee");            // ana sayfan (örn: app/(tabs)/index.tsx)
-      // veya: router.replace("/mainpagee");
+      router.replace({
+        pathname: "/mainpagee",
+        params: {
+          lat: 39.93,
+          lon: 32.86,
+          name: email
+        }
+      });
     } catch (err: any) {
       Alert.alert("Login failed", err?.message ?? "Invalid credentials");
     } finally {
