@@ -1,5 +1,5 @@
 // app/polendetails.tsx
-import { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
+import { getCoords, getUVandPollen, type UVPollenPoint } from "../services/openMeteo";
 
 /* ───────────────── Types ──────────────── */
 type DayKey = "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun";
@@ -65,34 +66,56 @@ function simulatePollenDay(params: {
   }
   return arr;
 }
-
 /* ─────────────── Haftalık demo veri ─────────────── */
-function makeWeeklyPollen(): Record<DayKey, number[]> {
-  const out: Record<DayKey, number[]> = {} as any;
-  DAY_KEYS.forEach((d, idx) => {
-    const r = mulberry32(4242 + idx);
-    const baseline = r() * 0.5;            // 0..0.5
-    const morningAmp = 1.6 + r() * 1.6;    // 1.6..3.2
-    const eveningAmp = 0.5 + r() * 1.0;    // 0.5..1.5
-    const morningCenter = 9.5 + (r() - 0.5) * 1.0; // 9.0..10.0
-    const eveningCenter = 17 + (r() - 0.5) * 0.8;  // 16.6..17.4
-    const dryness = r();                   // 0..1
-    const humidityDip = r() * 0.8;         // 0..0.8
-    out[d] = simulatePollenDay({
-      seed: 12000 + idx,
-      baseline,
-      morningAmp,
-      eveningAmp,
-      morningCenter,
-      eveningCenter,
-      dryness,
-      humidityDip,
-    });
-  });
-  return out;
-}
+async function makeWeeklyPollen(): Promise<Record<DayKey, number[]>> {
+  const { lat, lon } = getCoords();
+  const points: UVPollenPoint[] = await getUVandPollen(lat, lon);
 
-const weeklyPollen = makeWeeklyPollen();
+  if (!points || points.length === 0) {
+    console.warn("No pollen data received, using dummy data");
+    return {
+      Mon: [0,1,2,3,2,1,0,0,1,2,3,4,3,2,1,0,0,0,1,2,3,2,1,0,0],
+      Tue: Array(25).fill(0),
+      Wed: Array(25).fill(0),
+      Thu: Array(25).fill(0),
+      Fri: Array(25).fill(0),
+      Sat: Array(25).fill(0),
+      Sun: Array(25).fill(0),
+    };
+  }
+
+  // boş record
+  const week: Record<DayKey, number[]> = { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [], Sun: [] };
+
+  points.forEach((p) => {
+    const d = new Date(p.time); // time ISO string
+    const day = d.toLocaleDateString("en-US", { weekday: "short" }) as DayKey; // "Mon", "Tue", ...
+    const h = d.getHours();
+
+    const pollens = [
+      p.alder_pollen,
+      p.birch_pollen,
+      p.grass_pollen,
+      p.mugwort_pollen,
+      p.olive_pollen,
+      p.ragweed_pollen,
+    ];
+    const vals = pollens.filter((v) => typeof v === "number") as number[];
+    const avg = vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : 0;
+    week[day][h] = avg;
+  });
+
+  // eksik saatleri doldur
+  (Object.keys(week) as DayKey[]).forEach((day) => {
+    for (let h = 0; h <= 24; h++) {
+      if (typeof week[day][h] !== "number") {
+        week[day][h] = 0;
+      }
+    }
+  });
+
+  return week;
+}
 
 /* ─────────────── Chart helpers ─────────────── */
 const Y_MAX = 5;
@@ -172,7 +195,37 @@ export default function PollenDetailsScreen() {
   const { width } = useWindowDimensions();
   const [selected, setSelected] = useState<DayKey>("Mon");
 
+
+const [weeklyPollen, setWeeklyPollen] = useState<Record<DayKey, number[]> | null>(null);
+const [loading, setLoading] = useState(true);
+
+useEffect(() => {
+  (async () => {
+    try {
+      setLoading(true);
+      const data = await makeWeeklyPollen();
+      setWeeklyPollen(data);
+    } catch (err) {
+      console.error("Pollen fetch error:", err);
+
+      const dummy: Record<DayKey, number[]> = {
+        Mon: Array(25).fill(0).map(() => 1),
+        Tue: Array(25).fill(0).map(() => 1),
+        Wed: Array(25).fill(0).map(() => 1),
+        Thu: Array(25).fill(0).map(() => 1),
+        Fri: Array(25).fill(0).map(() => 1),
+        Sat: Array(25).fill(0).map(() => 1),
+        Sun: Array(25).fill(0).map(() => 1),
+      };
+
+      setWeeklyPollen(dummy); // ✅ backend çalışmasa bile dummy göster
+    } finally {
+      setLoading(false);
+    }
+  })();
+}, []);
   const summary = useMemo(() => {
+    if (!weeklyPollen) return ["Loading data..."];
     const arr = weeklyPollen[selected];
     const now = (arr[new Date().getHours()] ?? 0).toFixed(1);
 
@@ -231,7 +284,11 @@ export default function PollenDetailsScreen() {
 
       {/* chart */}
       <View style={styles.chartCard}>
-        <PollenLineChart data={weeklyPollen[selected]} width={width - 32} />
+        {weeklyPollen ? (
+          <PollenLineChart data={weeklyPollen[selected]} width={width - 32} />
+        ) : (
+          <Text style={{ textAlign: "center", color: "#444" }}>Loading chart…</Text>
+        )}
       </View>
 
       {/* summary */}

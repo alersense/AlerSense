@@ -28,9 +28,9 @@ const withParams = (url: string, params: Record<string, string | number>) =>
   ).toString();
 
 // --- API Baz URL’leri ---
-const BASE_FORECAST = "https://api.open-meteo.com/v1/forecast";
-const BASE_AIR = "https://air-quality-api.open-meteo.com/v1/air-quality"; // AQI için
-const BASE_POLLEN = "https://pollen-api.open-meteo.com/v1/forecast";       // polen için
+const BASE_FORECAST = "https://api.open-meteo.com/v1/forecast";        // hava, uv vs.
+const BASE_AIR      = "https://air-quality-api.open-meteo.com/v1/air-quality"; // AQI + pollen
+const BASE_POLLEN   = BASE_AIR; // ayrı domain yok, aynı endpoint'ten çekiyoruz
 
 // --- Global koordinat deposu (tek kaynak) ---
 let CURRENT_COORDS = { lat: 41.01, lon: 28.97 }; // İstanbul default
@@ -96,6 +96,11 @@ export async function getUVandPollen(lat?: number, lon?: number): Promise<UVPoll
     ].join(","),
     timezone: "Europe/Istanbul",
   });
+
+
+  console.log("🌐 UV URL:", uvUrl);
+  console.log("🌐 Pollen URL:", pollenUrl);
+
 
   const [uvRes, polRes] = await Promise.all([fetch(uvUrl), fetch(pollenUrl)]);
   if (!uvRes.ok) throw new Error(`Open-Meteo UV error: ${uvRes.status}`);

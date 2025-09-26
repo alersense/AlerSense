@@ -1,6 +1,6 @@
 // services/client.ts
 export const API_URL =
-  (process.env.EXPO_PUBLIC_API_URL || "http://192.168.2.69:3333").replace(/\/+$/, "");
+  (process.env.EXPO_PUBLIC_API_URL || "http://172.20.10.2:3333").replace(/\/+$/, "");
 
 type Json = Record<string, unknown> | unknown[] | string | number | boolean | null;
 

@@ -75,7 +75,7 @@ export default function CreateAccountContinue() {
   
   const API_URL =
     Platform.OS === "ios" || Platform.OS === "android"
-      ? "http://192.168.2.69:3333"
+      ? "http://172.20.10.2:3333"
       : "http://localhost:3333";
 
   const handleContinue = async () => {
