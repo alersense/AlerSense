@@ -30,15 +30,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(u);
   };
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = async (email: string, password: string): Promise<User> => {
     const { token, user } = await login(email, password);
-    await saveToken(token);
-
-    const freshUser = await me(token);
-    setUser(freshUser);
-
-    return freshUser ?? user;
+    await saveToken(token ?? null);
+    setUser(user);
+    return user;
   };
+  
 
   const signUp = async (payload: any) => {
     const { token } = await register(payload); // /users

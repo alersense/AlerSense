@@ -10,8 +10,12 @@ export type User = {
 };
 
 // Login
-export function login(email: string, password: string) {
-  return apiPost<{ token: string; user?: User }>("/auth/login", { email, password });
+export async function login(email: string, password: string): Promise<{ token: string|null; user: User }> {
+  const res = await apiPost<any>("/auth/login", { email, password });
+  return {
+    token: res.token ?? null,
+    user: res.user
+  };
 }
 
 // Register
