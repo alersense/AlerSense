@@ -242,6 +242,8 @@ app.post("/auth/login", async (req, res) => {
       ExpressionAttributeNames: {
         "#e": "email",
         "#n": "name",
+        "#lat": "lat",
+        "#lon": "lon",
         "#loc": "location",
         "#lat": "lat",
         "#lon": "lon"
@@ -278,18 +280,18 @@ app.post("/auth/login", async (req, res) => {
 
     return res.json({
       ok: true,
-        user: {
-          email: user.email,
-          name: user.name,
-          user_id: user.user_id,
-          user_joined_at: user.user_joined_at,
-          age: user.age,
-          location: user.location,
-          lat: user.lat,
-          lon: user.lon,
-          allergies: user.allergies,
-          conditions: user.conditions,
-        },
+      user: {
+        email: user.email,
+        name: user.name,
+        user_id: user.user_id,
+        user_joined_at: user.user_joined_at,
+        age: user.age,
+        location: user.location,
+        lat: user.lat,
+        lon: user.lon,
+        allergies: user.allergies,
+        conditions: user.conditions,
+      },
     });
   } catch (err) {
     console.error("POST /auth/login error:", err);

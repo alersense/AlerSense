@@ -110,8 +110,11 @@ export default function HomeScreen() {
       </TouchableOpacity>
 
       <View style={styles.bottomBar}>
-        <Ionicons name="person-circle" size={36} color="white" />
-      </View>
+  <TouchableOpacity onPress={() => router.push("/settingnewmake")}>
+    <Ionicons name="person-circle" size={36} color="white" />
+  </TouchableOpacity>
+</View>
+
     </ScrollView>
   );
 }

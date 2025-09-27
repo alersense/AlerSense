@@ -25,11 +25,11 @@ export default function SignInScreen() {
     if (user) {
       //////////////////////////////
       console.log(
-        "Navigating to /mainpagee with:",
-        "lat:", user.lat,
-        "lon:", user.lon,
-        "name:", user.name ?? email
-        );////////////////////////////
+      "Navigating to /mainpagee with:",
+      "lat:", user.lat,
+      "lon:", user.lon,
+      "name:", user.name ?? email
+      );////////////////////////////
       router.replace({
         pathname: "/mainpagee",
         params: {
