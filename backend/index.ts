@@ -241,11 +241,12 @@ app.post("/auth/login", async (req, res) => {
       ExpressionAttributeNames: {
         "#e": "email",
         "#n": "name",
+        "#lat": "lat",
+        "#lon": "lon",
         "#loc": "location",
       },
       ExpressionAttributeValues: { ":e": normEmail }, // ✅ KRİTİK: :e burada
-      ProjectionExpression:
-        "user_id, email, #n, password_hash, user_joined_at, age, #loc, allergies, conditions",
+      ProjectionExpression: "user_id, email, #n, password_hash, user_joined_at, age, #loc, #lat, #lon, allergies, conditions",
       ConsistentRead: true,
     } as const;
 
@@ -283,6 +284,8 @@ app.post("/auth/login", async (req, res) => {
         user_joined_at: user.user_joined_at,
         age: user.age,
         location: user.location,
+        lat: user.lat,
+        lon: user.lon,
         allergies: user.allergies,
         conditions: user.conditions,
       },
