@@ -78,7 +78,7 @@ export default function HomeScreen() {
   const showSkeleton = loading || uv === null || aqi === null || pollen === null;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 60 }}>
       <Text style={styles.welcomeText}>Welcome back, {userName}!</Text>
 
       <IndexCard
@@ -111,7 +111,7 @@ export default function HomeScreen() {
 
       <View style={styles.bottomBar}>
   <TouchableOpacity onPress={() => router.push("/settingnewmake")}>
-    <Ionicons name="person-circle" size={36} color="white" />
+    <Ionicons name="person-circle" size={46} color="white" />
   </TouchableOpacity>
 </View>
 

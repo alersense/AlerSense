@@ -12,6 +12,8 @@ import {
   View,
 } from "react-native";
 import { useAuth } from "../hooks/useAuth"; // 👈 EK
+import { API_URL } from "../services/client";
+import { registerForPushNotificationsAsync } from "../utils/notifications";
 
 export default function SignInScreen() {
   const router = useRouter();
@@ -41,20 +43,32 @@ export default function SignInScreen() {
     }
   }, [user]);
   const handleSignIn = async () => {
-  if (!email || !password) {
-    Alert.alert("Error", "Please enter email and password");
-    return;
-  }
-  try {
-    setLoading(true);
-    await signIn(email, password); // sadece login
-    // yönlendirmeyi useEffect yapacak
-  } catch (err: any) {
-    Alert.alert("Login failed", err?.message ?? "Invalid credentials");
-  } finally {
-    setLoading(false);
-  }
-};
+    if (!email || !password) {
+      Alert.alert("Error", "Please enter email and password");
+      return;
+    }
+    try {
+      setLoading(true);
+      // önce login
+      const u = await signIn(email, password);
+  
+      // login başarılı -> push token al ve backend’e gönder
+      const token = await registerForPushNotificationsAsync();
+      if (token) {
+        await fetch(`${API_URL}/me/push-token`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email, token }),
+        });
+      }
+  
+      // yönlendirme useEffect ile zaten yapılacak
+    } catch (err: any) {
+      Alert.alert("Login failed", err?.message ?? "Invalid credentials");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <View style={styles.container}>

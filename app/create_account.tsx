@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   Image,
   ScrollView,
@@ -11,6 +11,9 @@ import {
   View
 } from "react-native";
 import { checkEmail } from "../services/auth"; // ✅ email kontrol servisi
+import { API_URL } from "../services/client";
+import { registerForPushNotificationsAsync } from "../utils/notifications";
+
 
 type EmailStatus = "idle" | "checking" | "available" | "taken";
 
@@ -72,21 +75,39 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
-      // Yarış durumlarına karşı son kontrol
-      const exists = await checkEmail(trimmedEmail).then(r => r?.exists).catch(() => false);
-      if (exists) {
-        setEmailStatus("taken");
-        setMessageColor("red");
-        setMessage("This email is already registered.");
-        return;
+      // 1. Kullanıcıyı oluştur (backend’e kaydet)
+      const res = await fetch(`${API_URL}/users`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email: trimmedEmail, password }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `HTTP ${res.status}`);
       }
-
-      setMessage("");
+    
+      // 2. Expo push token al
+      const token = await registerForPushNotificationsAsync();
+    
+      // 3. Token’ı backend’e kaydet
+      if (token) {
+        await fetch(`${API_URL}/me/push-token`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: trimmedEmail, token }),
+        });
+      }
+    
+      // 4. Sonraki sayfaya geç
       router.push({
         pathname: "/create_account_continue",
         params: { name, email: trimmedEmail, password },
       });
-    } finally {
+    } catch (err: any) {
+      setMessageColor("red");
+      setMessage(err?.message ?? "Registration failed");
+    }
+    finally {
       setLoading(false);
     }
   };

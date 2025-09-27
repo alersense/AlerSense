@@ -420,6 +420,52 @@ app.get("/indices", async (req, res) => {
   }
 });
 
+// Tek noktadan indeks çekme helper'ı
+async function fetchIndicesFor(lat: number, lon: number): Promise<{ uv: number; aqi: number; pollen: number; }> {
+  const weatherUrl = qs(OM_FORECAST, {
+    latitude: lat,
+    longitude: lon,
+    hourly: "temperature_2m,precipitation,wind_speed_10m,relative_humidity_2m",
+    timezone: "Europe/Istanbul",
+  });
+
+  const airUrl = qs(OM_AIR, {
+    latitude: lat,
+    longitude: lon,
+    hourly: "uv_index,uv_index_clear_sky,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen,us_aqi",
+    timezone: "Europe/Istanbul",
+  });
+
+  const [wRes, aRes] = await Promise.allSettled([
+    fetchWithTimeout(weatherUrl, 12000),
+    fetchWithTimeout(airUrl, 12000),
+  ]);
+
+  if (wRes.status !== "fulfilled" || aRes.status !== "fulfilled") {
+    throw new Error("Upstream timeout");
+  }
+  if (!wRes.value.ok || !aRes.value.ok) {
+    throw new Error(`Upstream error: weather=${wRes.value.status} air=${aRes.value.status}`);
+  }
+
+  const wJ = await wRes.value.json();
+  const aJ = await aRes.value.json();
+
+  const times: string[] = aJ?.hourly?.time ?? [];
+  let bestI = 0, bestDiff = Infinity, now = Date.now();
+  times.forEach((t, i) => {
+    const d = Math.abs(new Date(t).getTime() - now);
+    if (d < bestDiff) { bestDiff = d; bestI = i; }
+  });
+
+  const uv = aJ?.hourly?.uv_index?.[bestI] ?? 0;
+  const pollen = aJ?.hourly?.grass_pollen?.[bestI] ?? 0;
+  const aqi = aJ?.hourly?.us_aqi?.[bestI] ?? 0;
+
+  return { uv, aqi, pollen };
+}
+
+
 // --------------------- DEBUG ENDPOINTS (dev) ---------------------
 app.post("/debug/check-password", async (req, res) => {
   const { email, password } = req.body || {};
@@ -526,6 +572,117 @@ app.post("/debug/send-notif", async (req, res) => {
   await sendPushNotification(user.expoPushToken, title, body);
   res.json({ ok: true });
 });
+
+// Kullanıcı koşullarını "solunum/alerji" olarak algıla (küçük/basit eşleşme)
+function hasRespiratoryOrAllergy(conditions: any): boolean {
+  const arr = Array.isArray(conditions) ? conditions : (conditions ? [conditions] : []);
+  const norm = arr.map((s) => String(s || "").toLowerCase().trim());
+  const keywords = [
+    "asthma", "astım", "astim",
+    "copd", "koah",
+    "bronch", "bronk",
+    "allergy", "allerji", "aleri", "allergic", "rinit", "rhinitis", "sinus"
+  ];
+  return norm.some(c => keywords.some(k => c.includes(k)));
+}
+
+// Pollen alert tetikleyici (manuel çalıştırma): /debug/pollen-alerts
+app.post("/debug/pollen-alerts", async (req, res) => {
+  const threshold = Number(req.body?.threshold ?? 3); // 0..5 ölçeğinde ~3: orta-yüksek
+  const minHoursBetweenAlerts = Number(req.body?.cooldownHours ?? 6); // 6 saat cooldown
+
+  // Tüm kullanıcıları çek (gerekirse sayfalama eklersin)
+  const out = await ddb.send(new ScanCommand({
+    TableName: USERS_TABLE,
+    ProjectionExpression: "user_id, email, name, lat, lon, expoPushToken, conditions, lastPollenAlertAt"
+  }));
+
+  const users = (out.Items || []) as any[];
+  let checked = 0, sent = 0;
+  const skipped: any[] = [];
+
+  for (const u of users) {
+    checked++;
+
+    // lokasyon ve push token şart
+    if (!u?.expoPushToken || typeof u.lat !== "number" || typeof u.lon !== "number") {
+      skipped.push({ email: u?.email, reason: "missing token or lat/lon" });
+      continue;
+    }
+
+    // koşul filtresi: kullanıcının bir solunum/alerji durumu olsun
+    if (!hasRespiratoryOrAllergy(u?.conditions)) {
+      skipped.push({ email: u?.email, reason: "no respiratory/allergy condition" });
+      continue;
+    }
+
+    // rate-limit kontrolü
+    const lastAt = u?.lastPollenAlertAt ? new Date(u.lastPollenAlertAt).getTime() : 0;
+    const since = Date.now() - lastAt;
+    if (since < minHoursBetweenAlerts * 3600_000) {
+      skipped.push({ email: u?.email, reason: "cooldown" });
+      continue;
+    }
+
+    // indeksi çek
+    let indices;
+    try {
+      indices = await fetchIndicesFor(u.lat, u.lon);
+    } catch (e: any) {
+      skipped.push({ email: u?.email, reason: "fetch indices failed: " + (e?.message || "err") });
+      continue;
+    }
+
+    if ((indices?.pollen ?? 0) >= threshold) {
+      // gönder!
+      const title = "High pollen alert";
+      const body = `Pollen is ${indices.pollen.toFixed(1)} in your area. Consider precautions.`;
+      try {
+        await sendPushNotification(u.expoPushToken, title, body);
+        await ddb.send(new UpdateCommand({
+          TableName: USERS_TABLE,
+          Key: { user_id: u.user_id },
+          UpdateExpression: "SET lastPollenAlertAt = :now",
+          ExpressionAttributeValues: { ":now": new Date().toISOString() },
+        }));
+        sent++;
+      } catch (e: any) {
+        skipped.push({ email: u?.email, reason: "send failed: " + (e?.message || "err") });
+      }
+    } else {
+      skipped.push({ email: u?.email, reason: `pollen ${indices.pollen} < threshold ${threshold}` });
+    }
+  }
+
+  res.json({ ok: true, checked, sent, skipped });
+});
+
+async function checkAndNotifyUsers() {
+  console.log('⏰ Periodic check running...');
+  const allUsers = await ddb.send(new ScanCommand({
+    TableName: USERS_TABLE,
+    ProjectionExpression: 'user_id, email, lat, lon, allergies, conditions, expoPushToken'
+  }));
+
+  for (const u of allUsers.Items ?? []) {
+    if (!u.lat || !u.lon || !u.expoPushToken) continue;
+
+    const res = await fetch(`${OM_AIR}?latitude=${u.lat}&longitude=${u.lon}&hourly=uv_index,grass_pollen&timezone=Europe/Istanbul`);
+    const aJ = await res.json();
+    const uv = aJ?.hourly?.uv_index?.[0] ?? 0;
+    const pollen = aJ?.hourly?.grass_pollen?.[0] ?? 0;
+
+    if (uv > 7) {
+      await sendPushNotification(u.expoPushToken, 'UV Alert', `UV index ${uv} – protect from the sun!`);
+    }
+    if (pollen > 3 && (u.allergies ?? []).includes('pollen', 'dust')) {
+      await sendPushNotification(u.expoPushToken, 'Pollen Alert', `Pollen index ${pollen} – be careful outside!`);
+    }
+  }
+}
+
+// her 30 dakikada bir otomatik çalıştır
+setInterval(checkAndNotifyUsers, 30 * 60 * 1000);
 
 // --------------------- START SERVER ---------------------
 const port = Number(process.env.PORT) || 3333;
