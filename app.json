@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "mySettingsApp",
-    "slug": "mySettingsApp",
+    "slug": "alersense",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -49,8 +49,10 @@
     },
     "extra": {
       "eas": {
-        "projectId": "YOUR-EAS-PROJECT-ID"
-      }
-    }
+        "projectId": "a190d37f-6f9d-4f76-ab1b-db17228d9d1c"
+      },
+      "router": {}
+    },
+    "owner": "elifduman"
   }
 }

@@ -11,6 +11,7 @@ import { randomUUID } from "crypto";
 import dotenv from "dotenv";
 import express from "express";
 
+
 dotenv.config();
 console.log(
   "ENV CHECK → USERS_TABLE=",
@@ -242,10 +243,11 @@ app.post("/auth/login", async (req, res) => {
         "#e": "email",
         "#n": "name",
         "#loc": "location",
+        "#lat": "lat",
+        "#lon": "lon"
       },
       ExpressionAttributeValues: { ":e": normEmail }, // ✅ KRİTİK: :e burada
-      ProjectionExpression:
-        "user_id, email, #n, password_hash, user_joined_at, age, #loc, allergies, conditions",
+      ProjectionExpression: "user_id, email, #n, password_hash, user_joined_at, age, #loc, #lat, #lon, allergies, conditions",
       ConsistentRead: true,
     } as const;
 
@@ -276,16 +278,18 @@ app.post("/auth/login", async (req, res) => {
 
     return res.json({
       ok: true,
-      user: {
-        email: user.email,
-        name: user.name,
-        user_id: user.user_id,
-        user_joined_at: user.user_joined_at,
-        age: user.age,
-        location: user.location,
-        allergies: user.allergies,
-        conditions: user.conditions,
-      },
+        user: {
+          email: user.email,
+          name: user.name,
+          user_id: user.user_id,
+          user_joined_at: user.user_joined_at,
+          age: user.age,
+          location: user.location,
+          lat: user.lat,
+          lon: user.lon,
+          allergies: user.allergies,
+          conditions: user.conditions,
+        },
     });
   } catch (err) {
     console.error("POST /auth/login error:", err);
@@ -473,6 +477,54 @@ app.post("/debug/set-password", async (req, res) => {
   }
 
   res.json({ ok: true, updated: items.length, users: items.map((x: any) => x.user_id) });
+});
+
+
+// Expo push API’sine bildirim gönderen helper
+async function sendPushNotification(
+  expoPushToken: string,
+  title: string,
+  body: string
+): Promise<void> {
+  await fetch('https://exp.host/--/api/v2/push/send', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Accept-Encoding': 'gzip, deflate',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      to: expoPushToken,
+      sound: 'default',
+      title,
+      body,
+    }),
+  });
+}
+
+app.post("/debug/send-notif", async (req, res) => {
+  const { email, title, body } = req.body;
+  if (!email || !title || !body) {
+    return res.status(400).json({ error: "email, title, body required" });
+  }
+
+  // kullanıcının push tokenını bul
+  const out = await ddb.send(new ScanCommand({
+    TableName: USERS_TABLE,
+    FilterExpression: "#e = :e",
+    ExpressionAttributeNames: { "#e": "email" },
+    ExpressionAttributeValues: { ":e": String(email).trim().toLowerCase() },
+    ProjectionExpression: "user_id, expoPushToken",
+    ConsistentRead: true,
+  }));
+
+  const user = out.Items?.[0] as any;
+  if (!user || !user.expoPushToken) {
+    return res.status(404).json({ error: "Push token not found" });
+  }
+
+  await sendPushNotification(user.expoPushToken, title, body);
+  res.json({ ok: true });
 });
 
 // --------------------- START SERVER ---------------------
