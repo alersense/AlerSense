@@ -23,6 +23,13 @@ export default function SignInScreen() {
 
   useEffect(() => {
     if (user) {
+      //////////////////////////////
+      console.log(
+        "Navigating to /mainpagee with:",
+        "lat:", user.lat,
+        "lon:", user.lon,
+        "name:", user.name ?? email
+        );////////////////////////////
       router.replace({
         pathname: "/mainpagee",
         params: {
