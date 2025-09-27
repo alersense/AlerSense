@@ -1,6 +1,13 @@
 import { apiGet, apiPost } from "./client";
 
-export type User = { id: string; name: string; email: string; city?: string };
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  city?: string;
+  lat?: number;  
+  lon?: number;  
+};
 
 // Login
 export function login(email: string, password: string) {
@@ -20,4 +27,7 @@ export function me(token: string) {
 // Email exists
 export function checkEmail(email: string) {
   return apiGet<{ exists: boolean }>(`/users/exists?email=${encodeURIComponent(email)}`);
+}
+export function signIn(email: string, password: string) {
+  return login(email, password); 
 }

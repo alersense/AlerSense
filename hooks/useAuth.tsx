@@ -1,13 +1,13 @@
 // hooks/useAuth.tsx
-import React, { createContext, useContext, useEffect, useState } from "react";
 import * as SecureStore from "expo-secure-store";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import { login, me, register, User } from "../services/auth"; // register eklendi
 
 type AuthCtx = {
   user: User | null;
   token: string | null;
-  signIn: (email: string, password: string) => Promise<void>;
-  signUp: (payload: any) => Promise<void>;        // <-- EK
+  signIn: (email: string, password: string) => Promise<User>; 
+  signUp: (payload: any) => Promise<void>;      
   signOut: () => Promise<void>;
   refreshMe: () => Promise<void>;
 };
@@ -31,9 +31,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signIn = async (email: string, password: string) => {
-    const { token } = await login(email, password);
+    const { token, user } = await login(email, password);
     await saveToken(token);
-    await refreshMe();
+
+    const freshUser = await me(token);
+    setUser(freshUser);
+
+    return freshUser ?? user;
   };
 
   const signUp = async (payload: any) => {

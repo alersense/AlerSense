@@ -1,6 +1,6 @@
 // app/signin.tsx  (veya mevcut SignInScreen dosyan)
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -15,38 +15,39 @@ import { useAuth } from "../hooks/useAuth"; // 👈 EK
 
 export default function SignInScreen() {
   const router = useRouter();
-  const { signIn } = useAuth();        // 👈 EK
+  const { signIn, user } = useAuth();        // 👈 EK
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSignIn = async () => {
-    if (!email || !password) {
-      Alert.alert("Error", "Please enter email and password");
-      return;
-    }
-    try {
-      setLoading(true);
-      // ✅ Tüm login akışı AuthProvider içinde:
-      await signIn(email, password);
-
-      // Artık token SecureStore’da, /me çağrılıp user(city) state’e yazıldı.
-      // İstediğin route’a götür:
+  useEffect(() => {
+    if (user) {
       router.replace({
         pathname: "/mainpagee",
         params: {
-          lat: 39.93,
-          lon: 32.86,
-          name: email
-        }
+          lat: user.lat?.toString() ?? "",
+          lon: user.lon?.toString() ?? "",
+          name: user.name ?? email,
+        },
       });
-    } catch (err: any) {
-      Alert.alert("Login failed", err?.message ?? "Invalid credentials");
-    } finally {
-      setLoading(false);
     }
-  };
+  }, [user]);
+  const handleSignIn = async () => {
+  if (!email || !password) {
+    Alert.alert("Error", "Please enter email and password");
+    return;
+  }
+  try {
+    setLoading(true);
+    await signIn(email, password); // sadece login
+    // yönlendirmeyi useEffect yapacak
+  } catch (err: any) {
+    Alert.alert("Login failed", err?.message ?? "Invalid credentials");
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <View style={styles.container}>
