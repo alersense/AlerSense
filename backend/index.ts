@@ -245,8 +245,6 @@ app.post("/auth/login", async (req, res) => {
         "#lat": "lat",
         "#lon": "lon",
         "#loc": "location",
-        "#lat": "lat",
-        "#lon": "lon"
       },
       ExpressionAttributeValues: { ":e": normEmail }, // ✅ KRİTİK: :e burada
       ProjectionExpression: "user_id, email, #n, password_hash, user_joined_at, age, #loc, #lat, #lon, allergies, conditions",
