@@ -235,7 +235,7 @@ app.post("/auth/login", async (req, res) => {
       return res.status(400).json({ error: "email required" });
     }
 
-    // 🔎 DEBUG: DynamoDB scan paramlarını logla
+    // 🔎 DynamoDB'de city / cityNormalized tutarlı
     const scanParams = {
       TableName: USERS_TABLE,
       FilterExpression: "#e = :e",
@@ -244,10 +244,11 @@ app.post("/auth/login", async (req, res) => {
         "#n": "name",
         "#lat": "lat",
         "#lon": "lon",
-        "#loc": "location",
+        "#ct": "city",
       },
-      ExpressionAttributeValues: { ":e": normEmail }, // ✅ KRİTİK: :e burada
-      ProjectionExpression: "user_id, email, #n, password_hash, user_joined_at, age, #loc, #lat, #lon, allergies, conditions",
+      ExpressionAttributeValues: { ":e": normEmail },
+      ProjectionExpression:
+        "user_id, email, #n, password_hash, user_joined_at, age, #ct, #lat, #lon, allergies, conditions",
       ConsistentRead: true,
     } as const;
 
@@ -266,7 +267,10 @@ app.post("/auth/login", async (req, res) => {
     // Şifre hash’i gerçekten eşleşen kaydı bul
     let user: any = null;
     for (const u of items) {
-      if (u.password_hash && await bcrypt.compare(String(password), String(u.password_hash))) {
+      if (
+        u.password_hash &&
+        (await bcrypt.compare(String(password), String(u.password_hash)))
+      ) {
         user = u;
         break;
       }
@@ -284,16 +288,16 @@ app.post("/auth/login", async (req, res) => {
         user_id: user.user_id,
         user_joined_at: user.user_joined_at,
         age: user.age,
-        location: user.location,
+        city: user.city,
         lat: user.lat,
         lon: user.lon,
         allergies: user.allergies,
         conditions: user.conditions,
       },
     });
-  } catch (err) {
+  } catch (err: any) {
     console.error("POST /auth/login error:", err);
-    return res.status(500).json({ error: "Server error" });
+    return res.status(500).json({ error: err.message || "Server error" });
   }
 });
 
@@ -336,7 +340,112 @@ app.post("/me/push-token", async (req, res) => {
     return res.status(500).json({ error: "Server error" });
   }
 });
+// --------------------- UPDATE PROFILE ---------------------
+// --------------------- UPDATE PROFILE ---------------------
+app.post("/user/update-profile", async (req, res) => {
+  const { email, name, age, allergies, conditions, city, lat, lon } = req.body || {};
+  if (!email) return res.status(400).json({ error: "email required" });
 
+  try {
+    const normEmail = String(email).trim().toLowerCase();
+
+    // Kullanıcıyı bul
+    const out = await ddb.send(new ScanCommand({
+      TableName: USERS_TABLE,
+      FilterExpression: "#e = :e",
+      ExpressionAttributeNames: { "#e": "email" },
+      ExpressionAttributeValues: { ":e": normEmail },
+      ProjectionExpression: "user_id",
+      ConsistentRead: true,
+    }));
+
+    const user = out.Items?.[0] as any;
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    // Güncellenecek alanları hazırla
+    const updates: string[] = [];
+    const values: Record<string, any> = {};
+    const names: Record<string, string> = {}; // ExpressionAttributeNames için
+
+    if (name) {
+      updates.push("#n = :n");
+      values[":n"] = String(name).trim();
+      names["#n"] = "name"; // 'name' reserved word olabilir
+    }
+    if (age !== undefined) { updates.push("age = :a"); values[":a"] = Number(age); }
+    if (Array.isArray(allergies)) { updates.push("allergies = :al"); values[":al"] = allergies; }
+    if (Array.isArray(conditions)) { updates.push("conditions = :c"); values[":c"] = conditions; }
+    if (city) { updates.push("city = :ct"); values[":ct"] = String(city); }
+    if (lat !== undefined) { updates.push("lat = :lat"); values[":lat"] = Number(lat); }
+    if (lon !== undefined) { updates.push("lon = :lon"); values[":lon"] = Number(lon); }
+
+    if (!updates.length) return res.json({ ok: true, message: "No fields to update" });
+
+    await ddb.send(new UpdateCommand({
+      TableName: USERS_TABLE,
+      Key: { user_id: user.user_id },
+      UpdateExpression: "SET " + updates.join(", "),
+      ExpressionAttributeValues: values,
+      ExpressionAttributeNames: Object.keys(names).length ? names : undefined, // burada #n → name eşleşiyor
+    }));
+    
+
+    return res.json({ ok: true, message: "Profile updated" });
+  } catch (err) {
+    console.error("POST /user/update-profile error:", err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+
+//--------------------- SETTINGS PAGE ---------------------
+
+app.post("/user/update-password", async (req, res) => {
+  const { email, oldPassword, newPassword } = req.body || {};
+  if (!email || !oldPassword || !newPassword) {
+    return res.status(400).json({ error: "email, oldPassword, newPassword required" });
+  }
+
+  try {
+    const normEmail = String(email).trim().toLowerCase();
+
+    // 1. Kullanıcıyı bul
+    const out = await ddb.send(new ScanCommand({
+      TableName: USERS_TABLE,
+      FilterExpression: "#e = :e",
+      ExpressionAttributeNames: { "#e": "email" },
+      ExpressionAttributeValues: { ":e": normEmail },
+      ProjectionExpression: "user_id, password_hash",
+      ConsistentRead: true,
+    }));
+
+    const user = out.Items?.[0] as any;
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    // 2. Eski şifre doğru mu kontrol et
+    const isMatch = await bcrypt.compare(String(oldPassword), String(user.password_hash));
+    if (!isMatch) {
+      return res.status(400).json({ error: "Old password is incorrect" });
+    }
+
+    // 3. Yeni şifreyi hashle ve kaydet
+    const newHash = await bcrypt.hash(String(newPassword), 12);
+
+    await ddb.send(new UpdateCommand({
+      TableName: USERS_TABLE,
+      Key: { user_id: user.user_id },
+      UpdateExpression: "SET password_hash = :h",
+      ExpressionAttributeValues: { ":h": newHash },
+    }));
+
+    return res.json({ success: true, message: "Password updated" });
+  } catch (err) {
+    console.error("POST /user/update-password error:", err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
 // --------------------- WEATHER & AIR QUALITY ---------------------
 const OM_FORECAST = "https://api.open-meteo.com/v1/forecast";
 const OM_AIR = "https://air-quality-api.open-meteo.com/v1/air-quality";

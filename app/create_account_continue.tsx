@@ -1,7 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import * as SecureStore from "expo-secure-store"; // opsiyonel: token saklamak için
-import React, { useEffect, useState } from "react";
-import { register } from "../services/auth"; // ✅ servisi kullan
+import { useEffect, useState } from "react";
+import { API_URL } from "../services/client";
 import { geocodeCity } from "../services/geocode";
 import { setCoords } from "../services/openMeteo";
 
@@ -75,7 +74,7 @@ export default function CreateAccountContinue() {
   const handleContinue = async () => {
     if (loading) return;
     setLoading(true);
-
+  
     const numericAge = parseInt(age, 10);
     if (isNaN(numericAge) || numericAge < 1 || numericAge > 120) {
       setLoading(false);
@@ -87,7 +86,7 @@ export default function CreateAccountContinue() {
       Alert.alert("Weak password", "Password must be at least 8 characters.");
       return;
     }
-
+  
     // 1) Geocode — hata olursa akışı kırma
     let coords: { lat: number; lon: number } | null = null;
     if (location?.trim()) {
@@ -95,16 +94,14 @@ export default function CreateAccountContinue() {
         coords = await geocodeCity(location.trim());
         if (coords) setCoords(coords.lat, coords.lon);
       } catch {
-        // Geocode çalışmasa da kayıt yapılabilir; sadece koordinatsız devam.
-        coords = null;
+        coords = null; // geocode başarısız → koordinatsız devam
       }
     }
-
+  
     // 2) Payload
     const payload: any = {
       name,
       email: String(email).trim().toLowerCase(),
-      password,
       age: numericAge,
       allergies: allergyValue,
       conditions: conditionValue,
@@ -114,39 +111,46 @@ export default function CreateAccountContinue() {
       payload.lat = coords.lat;
       payload.lon = coords.lon;
     }
-
+  
     try {
-      // 3) Kayıt isteği — servis üzerinden
-      const { token, user } = await register(payload);
-
-      // (opsiyonel) token sakla
-      if (token) await SecureStore.setItemAsync("token", token);
-
-      Alert.alert("Account created", `${user?.name ?? name} (${user?.email ?? email})`);
-
+      // 3) Profil güncelleme isteği
+      const res = await fetch(`${API_URL}/user/update-profile`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+  
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `HTTP ${res.status}`);
+      }
+  
+      Alert.alert("Account updated", `${name} (${email})`);
+  
       // 4) Yönlendir
       router.replace({
         pathname: "/mainpagee",
         params: {
-          name: user?.name ?? name ?? "",
+          name: name ?? "",
           lat: coords?.lat?.toString() ?? "",
           lon: coords?.lon?.toString() ?? "",
         },
       });
     } catch (e: any) {
       const msg = String(e?.message || e);
-
+  
       if (msg.includes("409")) {
         Alert.alert("Email in use", "This email is already registered.");
       } else if (msg.includes("Network")) {
         Alert.alert("Network", "Please check your internet connection and try again.");
       } else {
-        Alert.alert("Create failed", msg);
+        Alert.alert("Update failed", msg);
       }
     } finally {
       setLoading(false);
     }
   };
+  
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
