@@ -9,15 +9,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import DropDownPicker from "react-native-dropdown-picker";
 
 export default function SettingsScreen() {
   const router = useRouter();
 
-  // Kullanıcı email'i (login sonrası context/store’dan alınmalı)
-  const userEmail = "user@example.com";
-
-  // Form state
-  const [oldUsername, setOldUsername] = useState("");
   const [newUsername, setNewUsername] = useState("");
   const [usernameStatus, setUsernameStatus] = useState("");
 
@@ -25,8 +21,21 @@ export default function SettingsScreen() {
   const [newPassword, setNewPassword] = useState("");
   const [passwordStatus, setPasswordStatus] = useState("");
 
-  const [allergies, setAllergies] = useState<string[]>([]);
-  const [customAllergy, setCustomAllergy] = useState("");
+  // ----------------- Allergies -----------------
+  const [allergyOpen, setAllergyOpen] = useState(false);
+  const [allergyValue, setAllergyValue] = useState<string[]>([]);
+  const [allergyItems, setAllergyItems] = useState([
+    { label: "Pollen", value: "pollen" },
+    { label: "Dust", value: "dust" },
+    { label: "Peanuts", value: "peanuts" },
+    { label: "Milk", value: "milk" },
+    { label: "Eggs", value: "eggs" },
+    { label: "Fish", value: "fish" },
+    { label: "Shellfish", value: "shellfish" },
+    { label: "Soy", value: "soy" },
+    { label: "Wheat", value: "wheat" },
+    { label: "Mold", value: "mold" },
+  ]);
   const [allergyStatus, setAllergyStatus] = useState("");
 
   // Navigation
@@ -34,17 +43,17 @@ export default function SettingsScreen() {
   const handleLogout = () => router.push("/login");
 
   // ----------------- HANDLERS -----------------
-
-  // Username
   const handleChangeUsername = () => {
-    if (!oldUsername || !newUsername) return;
-    setUsernameStatus('Username changed from "${oldUsername}" to "${newUsername}"!');
-    setOldUsername("");
+    if (!newUsername) {
+      setUsernameStatus("Please enter a new username");
+      setTimeout(() => setUsernameStatus(""), 2000);
+      return;
+    }
+    setUsernameStatus(`Username changed to "${newUsername}"!`);
     setNewUsername("");
     setTimeout(() => setUsernameStatus(""), 2000);
   };
 
-  // Password
   const handleChangePassword = () => {
     if (!oldPassword || !newPassword) {
       setPasswordStatus("Fill both password fields");
@@ -62,22 +71,6 @@ export default function SettingsScreen() {
     setTimeout(() => setPasswordStatus(""), 2000);
   };
 
-  // Allergies
-  const addAllergy = () => {
-    if (customAllergy && !allergies.includes(customAllergy)) {
-      setAllergies([...allergies, customAllergy]);
-      setAllergyStatus('"${customAllergy}" added');
-      setCustomAllergy("");
-      setTimeout(() => setAllergyStatus(""), 2000);
-    }
-  };
-
-  const removeAllergy = (allergy: string) => {
-    setAllergies(allergies.filter((a) => a !== allergy));
-    setAllergyStatus('"${allergy}" removed');
-    setTimeout(() => setAllergyStatus(""), 2000);
-  };
-
   const handleConfirmAllergies = () => {
     setAllergyStatus("Allergies updated!");
     setTimeout(() => setAllergyStatus(""), 2000);
@@ -86,23 +79,20 @@ export default function SettingsScreen() {
   // ----------------- UI -----------------
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={handleBack}>
           <Text style={styles.backButton}>⬅</Text>
         </TouchableOpacity>
+
         <Text style={styles.headerText}>Profile Settings</Text>
+
+        {/* Logo */}
         <Image source={require("../assets/logo.png")} style={styles.logo} />
       </View>
 
       {/* Username */}
       <Text style={styles.sectionTitle}>Change Username</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Old Username"
-        placeholderTextColor="#555"
-        value={oldUsername}
-        onChangeText={setOldUsername}
-      />
       <TextInput
         style={styles.input}
         placeholder="New Username"
@@ -144,33 +134,24 @@ export default function SettingsScreen() {
 
       {/* Allergies */}
       <Text style={styles.sectionTitle}>Allergies</Text>
-      <View style={[styles.row, { marginBottom: 6 }]}>
-        <TextInput
-          style={[styles.input, { flex: 1, marginRight: 6 }]}
-          placeholder="Add allergy"
-          placeholderTextColor="#555"
-          value={customAllergy}
-          onChangeText={setCustomAllergy}
+      <View style={{ zIndex: 3000, width: "100%", marginBottom: 16 }}>
+        <DropDownPicker
+          open={allergyOpen}
+          value={allergyValue}
+          items={allergyItems}
+          setOpen={setAllergyOpen}
+          setValue={setAllergyValue}
+          setItems={setAllergyItems}
+          placeholder="Select allergies"
+          multiple
+          mode="BADGE"
+          listMode="SCROLLVIEW"
+          style={styles.dropdown}
+          dropDownContainerStyle={styles.dropdownContainer}
+          textStyle={{ fontSize: 16 }}
         />
-        <TouchableOpacity style={styles.icon} onPress={addAllergy}>
-          <Text style={{ fontSize: 18 }}>＋</Text>
-        </TouchableOpacity>
       </View>
       {allergyStatus ? <Text style={styles.statusText}>{allergyStatus}</Text> : null}
-      <View style={styles.textBox}>
-        {allergies.length === 0 ? (
-          <Text style={{ color: "#555" }}>No allergies added.</Text>
-        ) : (
-          allergies.map((allergy, idx) => (
-            <View key={idx} style={styles.selectedRow}>
-              <Text style={{ flex: 1 }}>{allergy}</Text>
-              <TouchableOpacity onPress={() => removeAllergy(allergy)}>
-                <Text style={{ color: "red", fontWeight: "bold" }}>Remove</Text>
-              </TouchableOpacity>
-            </View>
-          ))
-        )}
-      </View>
       <View style={styles.buttonRow}>
         <TouchableOpacity style={styles.confirmButton} onPress={handleConfirmAllergies}>
           <Text style={styles.buttonText}>Confirm</Text>
@@ -189,39 +170,38 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: "#7BA7A1",
     flexGrow: 1,
-    padding: 20,
-    paddingTop: 40,
+    padding: 24,
+    paddingTop: 50,
   },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 24,
   },
-  backButton: { fontSize: 20, color: "black" },
-  headerText: { fontSize: 18, color: "black", fontWeight: "bold" },
+  backButton: { fontSize: 24, color: "black" },
+  headerText: { fontSize: 22, color: "black", fontWeight: "bold" },
   logo: { width: 60, height: 60, resizeMode: "contain" },
-  row: { flexDirection: "row", alignItems: "center", marginTop: 10 },
-  sectionTitle: { color: "black", fontWeight: "bold", marginTop: 20, marginBottom: 10 },
-  input: { backgroundColor: "white", borderRadius: 8, padding: 10, marginVertical: 5 },
+  sectionTitle: { color: "black", fontWeight: "bold", fontSize: 18, marginTop: 24, marginBottom: 12 },
+  input: { backgroundColor: "white", borderRadius: 10, padding: 14, marginVertical: 8, fontSize: 16 },
   confirmButton: {
     backgroundColor: "#4B8E89",
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
     alignItems: "center",
+    marginRight: 10,
   },
-  buttonText: { color: "white", fontWeight: "bold" },
-  buttonRow: { flexDirection: "row", alignItems: "center", marginTop: 6 },
-  icon: { backgroundColor: "#A5C3BF", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6 },
-  textBox: { backgroundColor: "white", borderRadius: 10, marginTop: 10, padding: 10, minHeight: 80 },
-  selectedRow: { flexDirection: "row", justifyContent: "space-between", marginVertical: 4 },
-  statusText: { marginLeft: 10, color: "white", fontSize: 12 },
+  buttonText: { color: "white", fontWeight: "bold", fontSize: 16 },
+  buttonRow: { flexDirection: "row", alignItems: "center", marginTop: 12 },
+  dropdown: { width: "100%", borderColor: "#ccc", borderRadius: 10, height: 50 },
+  dropdownContainer: { borderColor: "#ccc" },
+  statusText: { marginLeft: 12, color: "white", fontSize: 14 },
   logoutButton: {
     backgroundColor: "#4B8E89",
-    paddingVertical: 12,
-    borderRadius: 6,
+    paddingVertical: 14,
+    borderRadius: 8,
     alignItems: "center",
-    marginTop: 20,
-  },
+    marginTop: 24,
+  },
 });
