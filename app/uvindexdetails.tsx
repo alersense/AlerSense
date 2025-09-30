@@ -1,5 +1,6 @@
 // app/uvindexdetails.tsx
-import { useMemo, useState } from "react";
+import { getCoords, getUVandPollen, UVPollenPoint } from "@/services/openMeteo";
+import { useEffect, useMemo, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -14,130 +15,52 @@ import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-
 type DayKey = "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun";
 const DAY_KEYS: DayKey[] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/* ───────────────────── Deterministic RNG (seeded) ───────────────────── */
-function mulberry32(seed: number) {
-  let t = seed >>> 0;
-  return function () {
-    t += 0x6D2B79F5;
-    let r = Math.imul(t ^ (t >>> 15), 1 | t);
-    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
-    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
-
-/* ───────────────────── UV simulator ─────────────────────
-   - sunrise/sunset: hours (e.g., 6.3 → 06:18)
-   - peak: target midday peak (0..11)
-   - cloudFn(h): 0 (clear) .. 1 (overcast), reduces UV
-   - reflect: 0..0.25 (water/sand/snow reflection)
-   Returns 25 points for hours 0..24
--------------------------------------------------------------------- */
-function simulateDayUV(params: {
-  sunrise: number;
-  sunset: number;
-  peak: number;       // 0..11
-  cloudFn: (h: number) => number;
-  reflect: number;    // 0..0.25
-  seed: number;       // for tiny noise
-}) {
-  const { sunrise, sunset, peak, cloudFn, reflect, seed } = params;
-  const noise = mulberry32(seed);
-  const arr: number[] = [];
-
-  // exponent shapes the curve (1 = pure sine, >1 sharper noon)
-  const expo = 1.15;
-
-  for (let h = 0; h <= 24; h++) {
-    let v = 0;
-
-    if (h >= sunrise && h <= sunset) {
-      // normalized day progress 0..1
-      const t = (h - sunrise) / (sunset - sunrise);
-      // solar-like curve: sin(pi * t) in [0..1]
-      const solar = Math.sin(Math.PI * t);
-      // cloud attenuation (0 clear → 1 heavy): reduce up to ~70%
-      const cloud = clamp(cloudFn(h), 0, 1);
-      const atten = 1 - 0.7 * cloud;
-
-      // reflection boost (0..+25%), stronger near midday
-      const refl = 1 + reflect * Math.pow(solar, 1.8);
-
-      v = peak * Math.pow(Math.max(0, solar), expo) * atten * refl;
-
-      // tiny deterministic noise so çizgi “ölü” durmasın
-      v += (noise() - 0.5) * 0.15;
-    }
-
-    arr.push(clamp(v, 0, 11));
-  }
-  return arr;
-}
-
-/* ───────────────────── Weekly demo data (no API) ─────────────────────
-   Her gün için farklı gün doğumu/batımı, bulut paterni, yansıma ve tepe UV
--------------------------------------------------------------------- */
-function gaussian(x: number, mu: number, sigma: number) {
-  const z = (x - mu) / sigma;
-  return Math.exp(-0.5 * z * z);
-}
-
-function cloudPatternForDay(dayIdx: number) {
-  // 0..24 saat için bulutluluk fonksiyonu üret (0..1)
-  // sabah/öğle/akşam bulut kabarcıkları
-  return (h: number) => {
-    const m1 = 9 + (dayIdx % 2 ? 0.3 : -0.2);
-    const m2 = 13.2 + ((dayIdx + 1) % 3) * 0.4;
-    const m3 = 17 + (dayIdx % 3 ? -0.2 : 0.5);
-    const a1 = 0.25 + (dayIdx % 2) * 0.1; // sabah
-    const a2 = 0.35 - (dayIdx % 3) * 0.1; // öğle
-    const a3 = 0.2 + ((dayIdx + 2) % 3) * 0.08; // akşam
-    return clamp(
-      a1 * gaussian(h, m1, 1.4) +
-      a2 * gaussian(h, m2, 2.0) +
-      a3 * gaussian(h, m3, 1.6),
-      0, 1
-    );
-  };
-}
-
-function makeWeeklyUV(): Record<DayKey, number[]> {
-  const baseSunrise = 6.1; // ~06:06
-  const baseSunset = 19.1; // ~19:06
-
-  const out: Record<DayKey, number[]> = {} as any;
-
-  DAY_KEYS.forEach((d, idx) => {
-    const rand = mulberry32(1234 + idx);
-    const sunrise = baseSunrise + (rand() - 0.5) * 0.8; // 5.7..6.5
-    const sunset = baseSunset + (rand() - 0.5) * 0.8;   // 18.7..19.5
-    const peak = 6 + (rand() - 0.5) * 4;               // 4..8 (bazı günler daha yüksek)
-    const reflect = 0.05 + (rand() * 0.2);             // 0.05..0.25
-    const cloudFn = cloudPatternForDay(idx);
-
-    out[d] = simulateDayUV({
-      sunrise,
-      sunset,
-      peak: clamp(peak, 2.5, 10.5),
-      cloudFn,
-      reflect,
-      seed: 9900 + idx,
-    });
-  });
-
-  return out;
-}
-
-const weeklyUV = makeWeeklyUV();
-
 /* ───────────────────── Chart helpers ───────────────────── */
 const Y_MAX = 11;
 const TICKS_Y = Array.from({ length: 12 }, (_, i) => i); // 0..11 tüm değerler
 const TICKS_X = [0, 6, 12, 18, 24];
-
 const hourToLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
+/* ───────────────────── UV haftalık veri (API’den) ───────────────────── */
+async function makeWeeklyUV(): Promise<Record<DayKey, number[]>> {
+  const { lat, lon } = getCoords();
+  const points: UVPollenPoint[] = await getUVandPollen(lat, lon);
+
+  if (!points || points.length === 0) {
+    console.warn("No UV data received, using dummy data");
+    return {
+      Mon: Array(25).fill(0),
+      Tue: Array(25).fill(0),
+      Wed: Array(25).fill(0),
+      Thu: Array(25).fill(0),
+      Fri: Array(25).fill(0),
+      Sat: Array(25).fill(0),
+      Sun: Array(25).fill(0),
+    };
+  }
+
+  const week: Record<DayKey, number[]> = { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [], Sun: [] };
+
+  points.forEach((p) => {
+    const d = new Date(p.time);
+    const day = d.toLocaleDateString("en-US", { weekday: "short" }) as DayKey;
+    const h = d.getHours();
+    // uv_index varsa onu, yoksa clear sky'ı, o da yoksa 0 al
+    week[day][h] = p.uv_index ?? p.uv_index_clear_sky ?? 0;
+  });
+
+  (Object.keys(week) as DayKey[]).forEach((day) => {
+    for (let h = 0; h <= 24; h++) {
+      if (typeof week[day][h] !== "number") {
+        week[day][h] = 0;
+      }
+    }
+  });
+
+  return week;
+}
+
+/* ───────────────────── Chart component ───────────────────── */
 type ChartProps = { data: number[]; width: number; height?: number };
 
 function UVLineChart({ data, width, height = 220 }: ChartProps) {
@@ -166,7 +89,7 @@ function UVLineChart({ data, width, height = 220 }: ChartProps) {
     <Svg width={width} height={height}>
       <Rect x={0} y={0} width={width} height={height} fill="#fff" rx={12} />
 
-      {/* Y grid 0..11 ve etiketler */}
+      {/* Y grid */}
       <G>
         {TICKS_Y.map((t) => (
           <G key={`hy-${t}`}>
@@ -186,7 +109,7 @@ function UVLineChart({ data, width, height = 220 }: ChartProps) {
         ))}
       </G>
 
-      {/* X grid ve hour etiketleri */}
+      {/* X grid */}
       <G>
         {TICKS_X.map((t) => (
           <G key={`vx-${t}`}>
@@ -218,9 +141,31 @@ function UVLineChart({ data, width, height = 220 }: ChartProps) {
 export default function UVIndexDetailsScreen() {
   const { width } = useWindowDimensions();
   const [selected, setSelected] = useState<DayKey>("Mon");
+  const [weeklyUV, setWeeklyUV] = useState<Record<DayKey, number[]> | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  // Summary (daylight average: first >0 to first back-to-0)
+  useEffect(() => {
+    (async () => {
+      try {
+        setLoading(true);
+        const data = await makeWeeklyUV();
+        setWeeklyUV(data);
+      } catch (err) {
+        console.error("UV fetch error:", err);
+        const dummy: Record<DayKey, number[]> = DAY_KEYS.reduce((acc, d) => {
+          acc[d] = Array(25).fill(0);
+          return acc;
+        }, {} as Record<DayKey, number[]>);
+        setWeeklyUV(dummy);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  // Özet metin
   const summary = useMemo(() => {
+    if (!weeklyUV) return ["Loading data..."];
     const arr = weeklyUV[selected];
     const now = arr[new Date().getHours()]?.toFixed(1) ?? "-";
 
@@ -258,13 +203,13 @@ export default function UVIndexDetailsScreen() {
       `Daylight average ≈ ${avg.toFixed(1)} (from ${hourToLabel(start)} to ${hourToLabel(end)}). ${maxStreak >= 2 ? `High (6+) conditions last about ${maxStreak}h around midday.` : `Limited high exposure expected.`}`,
       safer,
     ];
-  }, [selected]);
+  }, [selected, weeklyUV]);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
       <Text style={styles.title}>UV Details</Text>
 
-      {/* Weekday chips */}
+      {/* Gün butonları */}
       <View style={styles.weekRow}>
         {DAY_KEYS.map((d) => {
           const active = selected === d;
@@ -278,7 +223,11 @@ export default function UVIndexDetailsScreen() {
 
       {/* Chart */}
       <View style={styles.chartCard}>
-        <UVLineChart data={weeklyUV[selected]} width={width - 32} />
+        {weeklyUV ? (
+          <UVLineChart data={weeklyUV[selected]} width={width - 32} />
+        ) : (
+          <Text style={{ textAlign: "center", color: "#444" }}>Loading chart…</Text>
+        )}
       </View>
 
       {/* Details under chart */}
@@ -287,7 +236,7 @@ export default function UVIndexDetailsScreen() {
         {summary.map((s, i) => (
           <Text key={i} style={styles.p}>{s}</Text>
         ))}
-        <Text style={styles.foot}>Source: demo generator • Axis: X=hours (00→24), Y=UV (0–11)</Text>
+        <Text style={styles.foot}>Source: Open-Meteo API • Axis: X=hours (00→24), Y=UV (0–11)</Text>
       </View>
     </ScrollView>
   );
@@ -307,4 +256,4 @@ const styles = StyleSheet.create({
   blockTitle: { fontWeight: "700", marginBottom: 8, color: "#2b2b2b" },
   p: { color: "#444", marginBottom: 6, lineHeight: 20 },
   foot: { color: "#777", marginTop: 6, fontSize: 12 },
-}); 
+});

@@ -370,9 +370,10 @@ app.get("/indices", async (req, res) => {
       latitude: lat,
       longitude: lon,
       hourly:
-        "uv_index,uv_index_clear_sky,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen",
+        "uv_index,uv_index_clear_sky,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen,european_aqi",
       timezone: "Europe/Istanbul",
     });
+    
 
     // timeout'lı/sağlam çağrı
     const [wRes, aRes] = await Promise.allSettled([
@@ -460,7 +461,7 @@ async function fetchIndicesFor(lat: number, lon: number): Promise<{ uv: number; 
 
   const uv = aJ?.hourly?.uv_index?.[bestI] ?? 0;
   const pollen = aJ?.hourly?.grass_pollen?.[bestI] ?? 0;
-  const aqi = aJ?.hourly?.us_aqi?.[bestI] ?? 0;
+  const aqi = aJ?.hourly?.european_aqi?.[bestI] ?? 0;
 
   return { uv, aqi, pollen };
 }
@@ -671,12 +672,17 @@ async function checkAndNotifyUsers() {
     const aJ = await res.json();
     const uv = aJ?.hourly?.uv_index?.[0] ?? 0;
     const pollen = aJ?.hourly?.grass_pollen?.[0] ?? 0;
+    const aqi = aJ?.hourly?.european_aqi?.[0] ?? 0;
 
     if (uv > 7) {
       await sendPushNotification(u.expoPushToken, 'UV Alert', `UV index ${uv} – protect from the sun!`);
     }
     if (pollen > 3 && (u.allergies ?? []).includes('pollen', 'dust')) {
       await sendPushNotification(u.expoPushToken, 'Pollen Alert', `Pollen index ${pollen} – be careful outside!`);
+    }
+
+    if (aqi > 50) {
+      await sendPushNotification(u.expoPushToken, 'Air Quality Alert', `European AQI ${aqi} – Air quality is poor, consider precautions!`);
     }
   }
 }
