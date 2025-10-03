@@ -341,7 +341,6 @@ app.post("/me/push-token", async (req, res) => {
   }
 });
 // --------------------- UPDATE PROFILE ---------------------
-// --------------------- UPDATE PROFILE ---------------------
 app.post("/user/update-profile", async (req, res) => {
   const { email, name, age, allergies, conditions, city, lat, lon } = req.body || {};
   if (!email) return res.status(400).json({ error: "email required" });
@@ -359,6 +358,7 @@ app.post("/user/update-profile", async (req, res) => {
       ConsistentRead: true,
     }));
 
+    
     const user = out.Items?.[0] as any;
     if (!user) return res.status(404).json({ error: "User not found" });
 
@@ -768,7 +768,8 @@ app.post("/debug/pollen-alerts", async (req, res) => {
 });
 
 async function checkAndNotifyUsers() {
-  console.log('⏰ Periodic check running...');
+  console.log('⏰ Periodic check running at', new Date().toISOString());
+
   const allUsers = await ddb.send(new ScanCommand({
     TableName: USERS_TABLE,
     ProjectionExpression: 'user_id, email, lat, lon, allergies, conditions, expoPushToken'
@@ -777,27 +778,60 @@ async function checkAndNotifyUsers() {
   for (const u of allUsers.Items ?? []) {
     if (!u.lat || !u.lon || !u.expoPushToken) continue;
 
-    const res = await fetch(`${OM_AIR}?latitude=${u.lat}&longitude=${u.lon}&hourly=uv_index,grass_pollen&timezone=Europe/Istanbul`);
-    const aJ = await res.json();
-    const uv = aJ?.hourly?.uv_index?.[0] ?? 0;
-    const pollen = aJ?.hourly?.grass_pollen?.[0] ?? 0;
-    const aqi = aJ?.hourly?.european_aqi?.[0] ?? 0;
+    try {
+      const res = await fetch(
+        `${OM_AIR}?latitude=${u.lat}&longitude=${u.lon}&hourly=uv_index,grass_pollen,european_aqi&timezone=Europe/Istanbul`
+      );
+      if (!res.ok) {
+        console.error("API error", res.status, await res.text());
+        continue;
+      }
+      const aJ = await res.json();
 
-    if (uv > 7) {
-      await sendPushNotification(u.expoPushToken, 'UV Alert', `UV index ${uv} – protect from the sun!`);
-    }
-    if (pollen > 3 && (u.allergies ?? []).includes('pollen', 'dust')) {
-      await sendPushNotification(u.expoPushToken, 'Pollen Alert', `Pollen index ${pollen} – be careful outside!`);
-    }
+      // ⏰ en yakın saat indexini bul
+      const times: string[] = aJ?.hourly?.time ?? [];
+      let bestI = 0, bestDiff = Infinity, now = Date.now();
+      times.forEach((t, i) => {
+        const d = Math.abs(new Date(t).getTime() - now);
+        if (d < bestDiff) { bestDiff = d; bestI = i; }
+      });
 
-    if (aqi > 50) {
-      await sendPushNotification(u.expoPushToken, 'Air Quality Alert', `European AQI ${aqi} – Air quality is poor, consider precautions!`);
+      const uv = aJ?.hourly?.uv_index?.[bestI] ?? 0;
+      const pollen = aJ?.hourly?.grass_pollen?.[bestI] ?? 0;
+      const aqi = aJ?.hourly?.european_aqi?.[bestI] ?? 0;
+
+      console.log("User:", u.email, "UV=", uv, "Pollen=", pollen, "AQI=", aqi);
+
+      if (uv > 4) {
+        await sendPushNotification(
+          u.expoPushToken,
+          'UV Alert',
+          `UV index ${uv.toFixed(1)} – protect from the sun!`
+        );
+      }
+      if (pollen > 3 && (u.allergies ?? []).includes('pollen')) {
+        await sendPushNotification(
+          u.expoPushToken,
+          'Pollen Alert',
+          `Pollen index ${pollen.toFixed(1)} – be careful outside!`
+        );
+      }
+      if (aqi > 50) {
+        await sendPushNotification(
+          u.expoPushToken,
+          'Air Quality Alert',
+          `European AQI ${aqi} – Air quality is poor, consider precautions!`
+        );
+      }
+    } catch (err) {
+      console.error("checkAndNotifyUsers error for", u.email, err);
     }
   }
 }
 
-// her 30 dakikada bir otomatik çalıştır
-setInterval(checkAndNotifyUsers, 30 * 60 * 1000);
+
+// her 15 dakikada bir otomatik çalıştır
+setInterval(checkAndNotifyUsers, 15 * 60 * 1000);
 
 // --------------------- START SERVER ---------------------
 const port = Number(process.env.PORT) || 3333;

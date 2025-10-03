@@ -1,196 +1,154 @@
-import { useRouter } from "expo-router";
-import React from "react";
+// app/chat.tsx
+import { useEffect, useRef, useState } from "react";
 import {
-  Dimensions,
-  Image,
-  SafeAreaView,
-  ScrollView,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import { LineChart } from "react-native-chart-kit";
 
-const humidityData = {
-  labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-  datasets: [
-    {
-      data: [60, 65, 63, 70, 72, 68, 66],
-    },
-  ],
-};
+export default function ChatScreen() {
+  const [messages, setMessages] = useState<any[]>([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const flatListRef = useRef<FlatList>(null);
 
-export default function HumidityScreen() {
-  const router = useRouter();
+  const sendMessage = async () => {
+    if (!input.trim()) return;
+
+    const userMessage = { role: "user", content: input };
+    setMessages([...messages, userMessage]);
+    setInput("");
+    setLoading(true);
+
+    try {
+      const response = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": 
+        },
+        body: JSON.stringify({
+          model: "gpt-3.5-turbo",
+          messages: [...messages, userMessage],
+        }),
+      });
+
+      const data = await response.json();
+      const botMessage = { role: "assistant", content: data.choices[0].message.content };
+      setMessages((prev) => [...prev, botMessage]);
+    } catch (err) {
+      setMessages((prev) => [...prev, { role: "assistant", content: "Hata oluştu." }]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    flatListRef.current?.scrollToEnd({ animated: true });
+  }, [messages]);
 
   return (
-    <SafeAreaView style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <Image source={require("../assets/logo.png")} style={styles.logo} />
-
-        <Text style={styles.title}>Weekly Predictions</Text>
-        <Text style={styles.subtitle}>Humidity</Text>
-
-        <View style={styles.tempCircles}>
-          {humidityData.datasets[0].data.map((value, index) => (
-            <View key={index} style={styles.circle}>
-              <View style={styles.circleBackground}>
-                <Text style={styles.circleText}>{value}%</Text>
-              </View>
-              <Text style={styles.dayLabel}>{humidityData.labels[index]}</Text>
-            </View>
-          ))}
-        </View>
-
-        <LineChart
-          data={humidityData}
-          width={Dimensions.get("window").width - 40}
-          height={220}
-          withDots={false}
-          withInnerLines={false}
-          withOuterLines={false}
-          withShadow={false}
-          chartConfig={{
-            backgroundGradientFrom: "#ffffff",
-            backgroundGradientTo: "#ffffff",
-            decimalPlaces: 0,
-            color: () => `#000`,
-            labelColor: () => "#000",
-            propsForBackgroundLines: {
-              strokeWidth: 0,
-            },
-            fillShadowGradient: "#ffffff",
-            fillShadowGradientOpacity: 0,
-            propsForDots: {
-              r: "0",
-            },
-            propsForLabels: {
-              fontSize: 12,
-            },
-          }}
-          style={styles.chart}
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
+      {/* Input alanı en üstte */}
+      <View style={styles.inputContainer}>
+        <TextInput
+          style={styles.input}
+          value={input}
+          onChangeText={setInput}
+          placeholder="Mesajınızı yazın..."
+          placeholderTextColor="#555"
         />
+        <TouchableOpacity
+          style={[styles.sendButton, loading && { opacity: 0.6 }]}
+          onPress={sendMessage}
+          disabled={loading}
+        >
+          <Text style={styles.sendButtonText}>{loading ? "..." : "Gönder"}</Text>
+        </TouchableOpacity>
+      </View>
 
-        <Text style={styles.summaryTitle}>Weekly Humidity Summary</Text>
-        <Text style={styles.summaryText}>
-          The week began with moderate humidity and saw a gradual increase toward
-          Friday, peaking at over 70%. Slight drops over the weekend brought more
-          comfortable conditions.
-        </Text>
-
-        <View style={styles.footer}>
-          <TouchableOpacity
-            style={styles.footerButton}
-            onPress={() => router.push("/temperature")}
+      {/* Mesajlar input’un altından başlar */}
+      <FlatList
+        ref={flatListRef}
+        data={messages}
+        keyExtractor={(_, i) => i.toString()}
+        contentContainerStyle={{ paddingTop: 10 }}
+        style={{ marginTop: 10 }}
+        renderItem={({ item }) => (
+          <View
+            style={[
+              styles.messageBubble,
+              item.role === "user" ? styles.userBubble : styles.botBubble,
+            ]}
           >
-            <Text style={{ color: "#fff", fontSize: 12 }}>Temperature</Text>
-          </TouchableOpacity>
-
-          {["Fog", "Air Pollution", "Pollen", "UV Index"].map((label, index) => (
-            <TouchableOpacity
-              key={index}
-              style={styles.footerButton}
-              onPress={() => console.log(`${label} pressed`)}
-            >
-              <Text style={{ color: "#fff", fontSize: 12 }}>{label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+            <Text style={styles.messageText}>{item.content}</Text>
+          </View>
+        )}
+      />
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flexGrow: 1,
-    paddingVertical: 20,
-    paddingHorizontal: 20,
+    flex: 1,
     backgroundColor: "#7DAAA5",
-    alignItems: "center",
+    padding: 10,
   },
-  logo: {
-    width: 100,
-    height: 100,
-    resizeMode: "contain",
-    marginBottom: 10,
-    marginTop: -10,
+  messageBubble: {
+    padding: 12,
+    borderRadius: 20,
+    marginBottom: 8,
+    maxWidth: "75%",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 1.5,
+    elevation: 2,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: "600",
-    marginBottom: 10,
+  userBubble: {
+    backgroundColor: "#dcf8c6",
+    alignSelf: "flex-end",
+  },
+  botBubble: {
+    backgroundColor: "#f1f0f0",
+    alignSelf: "flex-start",
+  },
+  messageText: {
+    fontSize: 16,
     color: "#000",
   },
-  subtitle: {
-    fontSize: 20,
-    fontWeight: "500",
-    marginBottom: 15,
-    color: "#000",
-  },
-  tempCircles: {
+  inputContainer: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    width: "100%",
+    alignItems: "center",
     marginBottom: 10,
   },
-  circle: {
-    alignItems: "center",
-    width: "14%",
-    marginVertical: 10,
+  input: {
+    flex: 1,
+    backgroundColor: "#fff",
+    borderRadius: 25,
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    fontSize: 16,
   },
-  circleBackground: {
-    backgroundColor: "#ffffff",
-    borderColor: "#000",
-    borderWidth: 1,
-    borderRadius: 30,
-    width: 54,
-    height: 54,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 5,
+  sendButton: {
+    backgroundColor: "#4A7C59",
+    borderRadius: 25,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    marginLeft: 8,
   },
-  circleText: {
-    fontWeight: "600",
-    fontSize: 14,
-    color: "#000",
-  },
-  dayLabel: {
-    fontSize: 12,
-    color: "#000",
-  },
-  chart: {
-    marginVertical: 8,
-    borderRadius: 0,
-  },
-  summaryTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    marginTop: 20,
-    marginBottom: 10,
-    color: "#000",
-  },
-  summaryText: {
-    fontSize: 14,
-    textAlign: "center",
-    paddingHorizontal: 10,
-    color: "#000",
-    marginBottom: 20,
-  },
-  footer: {
-    marginTop: 5,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-  },
-  footerButton: {
-    backgroundColor: "#d46a6a",
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    margin: 4,
-    fontSize: 12,
+  sendButtonText: {
+    color: "#fff",
+    fontWeight: "bold",
+    fontSize: 16,
   },
 });

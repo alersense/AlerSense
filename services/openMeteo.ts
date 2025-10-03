@@ -19,6 +19,44 @@ export type UVPollenPoint = {
   ragweed_pollen?: number;
 };
 
+export type AirQualityPoint = {
+  time: string;
+  epa_aqi?: number;
+  pm10?: number;
+  pm2_5?: number;
+  carbon_monoxide?: number;
+  nitrogen_dioxide?: number;
+  sulphur_dioxide?: number;
+  ozone?: number;
+};
+
+export async function getAirQuality(lat?: number, lon?: number): Promise<AirQualityPoint[]> {
+  const { lat: LAT, lon: LON } = (lat != null && lon != null) ? { lat, lon } : CURRENT_COORDS;
+
+  const url = withParams(BASE_AIR, {
+    latitude: LAT,
+    longitude: LON,
+    hourly: "pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi",
+    timezone: "Europe/Istanbul",
+  });
+  
+
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Open-Meteo AQI error: ${res.status}`);
+  const j = await res.json();
+
+  return j.hourly.time.map((t: string, i: number) => ({
+    time: t,
+    us_aqi: j.hourly.european_aqi?.[i],   
+    pm10: j.hourly.pm10?.[i],
+    pm2_5: j.hourly.pm2_5?.[i],
+    carbon_monoxide: j.hourly.carbon_monoxide?.[i],
+    nitrogen_dioxide: j.hourly.nitrogen_dioxide?.[i],
+    sulphur_dioxide: j.hourly.sulphur_dioxide?.[i],
+    ozone: j.hourly.ozone?.[i],
+  }));
+  
+}
 // --- Yardımcı ---
 const withParams = (url: string, params: Record<string, string | number>) =>
   url +

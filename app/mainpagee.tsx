@@ -83,7 +83,12 @@ export default function HomeScreen() {
 
       <IndexCard
         title="UV Index"
-        onRecommendationsPress={() => router.push("/uvindexrecommendations")}
+        onRecommendationsPress={() =>
+          router.push({
+            pathname: "/uvindexrecommendations",
+            params: { uv: uv?.toString() },
+          })
+        }
         onDetailsPress={() => router.push("/uvindexdetails")}
       >
         {showSkeleton ? <Loader /> : <UVIndexBar value={uv!} />}
@@ -91,7 +96,12 @@ export default function HomeScreen() {
 
       <IndexCard
         title="Air Quality Index"
-        onRecommendationsPress={() => router.push("/airqualityrecommendations")}
+        onRecommendationsPress={() =>
+          router.push({
+            pathname: "/airqualityrecommendations",
+            params: { aqi: aqi?.toString() },
+          })
+        }
         onDetailsPress={() => router.push("/airqualitydetails")}
       >
         {showSkeleton ? <Loader /> : <RoundMeter value={aqi!} />}
@@ -99,23 +109,34 @@ export default function HomeScreen() {
 
       <IndexCard
         title="Pollen Index"
-        onRecommendationsPress={() => router.push("/polenrecommendations")}
+        onRecommendationsPress={() =>
+          router.push({
+            pathname: "/polenrecommendations",
+            params: { pollen: pollen?.toString() }, // buradan sayfaya gönderiyoruz
+          })
+        }
         onDetailsPress={() => router.push("/polendetails")}
       >
         {showSkeleton ? <Loader /> : <PollenIndexBar value={pollen!} />}
       </IndexCard>
 
+    
       <TouchableOpacity style={styles.dailyReportButton} onPress={() => router.push("/dailyreports")}>
         <Text style={styles.dailyReportText}>See the daily report</Text>
       </TouchableOpacity>
+    <TouchableOpacity
+      style={[styles.dailyReportButton, { backgroundColor: "#6C9A8B", marginTop: 10 }]}
+      onPress={() => router.push("/mainscreen")}
+    >
+      <Text style={styles.dailyReportText}>Go to Allergy Chatbot</Text>
+    </TouchableOpacity>
+          <View style={styles.bottomBar}>
+      <TouchableOpacity onPress={() => router.push("/settingnewmake")}>
+        <Ionicons name="person-circle" size={46} color="white" />
+      </TouchableOpacity>
+    </View>
 
-      <View style={styles.bottomBar}>
-  <TouchableOpacity onPress={() => router.push("/settingnewmake")}>
-    <Ionicons name="person-circle" size={46} color="white" />
-  </TouchableOpacity>
-</View>
-
-    </ScrollView>
+      </ScrollView>
   );
 }
 

@@ -78,10 +78,10 @@ function pollenLevelKey(v: number): keyof typeof POLLEN_RECS {
 export default function PollenRecommendationsScreen() {
   const params = useLocalSearchParams();
   const pollenNow = useMemo(() => {
-    const raw = Array.isArray(params.pollen) ? params.pollen[0] : params.pollen;
-    const num = parseFloat(String(raw ?? ""));
-    return Number.isFinite(num) ? num : 3.0; // default
-  }, [params.pollen]);
+  const raw = Array.isArray(params.pollen) ? params.pollen[0] : params.pollen;
+  const num = raw ? Number(raw) : NaN;
+  return num;
+}, [params.pollen]);
 
   const key = pollenLevelKey(pollenNow);
   const pack = POLLEN_RECS[key];
