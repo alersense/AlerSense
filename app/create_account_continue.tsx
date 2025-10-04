@@ -146,7 +146,7 @@ export default function CreateAccountContinue() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}> {/* ✅ SafeAreaView eklendi */}
+    <SafeAreaView style={styles.safeArea}> 
       <KeyboardAvoidingView
         style={styles.keyboardView}
         behavior={Platform.OS === "ios" ? "padding" : undefined}

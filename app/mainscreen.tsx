@@ -1,4 +1,5 @@
-import { useLocalSearchParams } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   FlatList,
@@ -10,12 +11,14 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-const API_KEY = // ← OpenAI API key buraya
-const API_URL = "http://10.202.199.98:3333"; // backend adresi
+const API_KEY = 
+const API_URL = "http://10.203.199.31:3333";
 
 export default function ChatScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets(); // ✅ cihazın çentik yüksekliğini al
   const rawParams = useLocalSearchParams();
   const userEmail = Array.isArray(rawParams.email)
     ? rawParams.email[0]
@@ -27,59 +30,38 @@ export default function ChatScreen() {
   const [userAllergies, setUserAllergies] = useState<string[]>([]);
   const flatListRef = useRef<FlatList>(null);
 
-  // 🧠 Kullanıcı profilini çek
   useEffect(() => {
-    if (!userEmail) {
-      console.warn("⚠️ userEmail yok, route parametresini kontrol et!");
-      return;
-    }
-
+    if (!userEmail) return;
     const fetchProfile = async () => {
       try {
-        console.log("➡️ Fetching profile:", `${API_URL}/user/profile?email=${userEmail}`);
         const res = await fetch(`${API_URL}/user/profile?email=${encodeURIComponent(userEmail)}`);
-        if (!res.ok) {
-          console.warn("❌ Profil isteği başarısız:", res.status);
-          return;
-        }
         const data = await res.json();
-        console.log("✅ Profil cevabı:", data);
-
         let allergies: string[] = [];
-        if (Array.isArray(data.allergies)) {
-          allergies = data.allergies;
-        } else if (typeof data.allergies === "string") {
+        if (Array.isArray(data.allergies)) allergies = data.allergies;
+        else if (typeof data.allergies === "string")
           allergies = data.allergies.split(",").map((a: string) => a.trim());
-        }
-
         setUserAllergies(allergies);
       } catch (err) {
         console.error("Profil alınamadı:", err);
       }
     };
-
     fetchProfile();
   }, [userEmail]);
 
-  // ✉️ Mesaj gönder
   const sendMessage = async () => {
     if (!input.trim()) return;
-
     const userMessage = { role: "user", content: input };
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
     setLoading(true);
-
     try {
       const systemPrompt = {
         role: "system",
         content: `Sen bir sağlık asistanısın. Kullanıcının alerjileri: ${
           userAllergies.length ? userAllergies.join(", ") : "yok"
-        }. Bu alerjileri her cevabında dikkate al; eğer bir yiyecek veya madde alerji içeriyorsa açıkça uyar.`,
+        }. Bu alerjileri her cevabında dikkate al.`,
       };
-
       const outboundMessages = [systemPrompt, ...messages, userMessage];
-
       const response = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: {
@@ -93,21 +75,12 @@ export default function ChatScreen() {
           max_tokens: 800,
         }),
       });
-
-      if (!response.ok) {
-        const text = await response.text().catch(() => `HTTP ${response.status}`);
-        setMessages((prev) => [...prev, { role: "assistant", content: `Sunucu hatası: ${text}` }]);
-        return;
-      }
-
       const data = await response.json();
       const assistantContent =
         data?.choices?.[0]?.message?.content ?? "Cevap alınamadı.";
-
       setMessages((prev) => [...prev, { role: "assistant", content: assistantContent }]);
     } catch (err) {
       console.error("Chat hatası:", err);
-      setMessages((prev) => [...prev, { role: "assistant", content: "Hata oluştu." }]);
     } finally {
       setLoading(false);
     }
@@ -118,19 +91,27 @@ export default function ChatScreen() {
   }, [messages]);
 
   return (
-    <SafeAreaView style={styles.safeArea}> {/* ✅ safe area eklendi */}
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
+      {/* 🔙 Geri butonu — safe area’yı hesaba katacak şekilde */}
+      <TouchableOpacity
+        style={[styles.backButton, { top: insets.top + 8 }]} // ✅ çentik payı + biraz boşluk
+        onPress={() => router.back()}
+      >
+        <View style={styles.backCircle}>
+          <Ionicons name="arrow-back" size={22} color="#2b8a7e" />
+        </View>
+      </TouchableOpacity>
+
       <KeyboardAvoidingView
         style={styles.container}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        {/* Alerji Başlığı */}
-        <View style={styles.allergyHeader}>
+        <View style={[styles.allergyHeader, { marginTop: insets.top + 10 }]}>
           <Text style={styles.allergyHeaderText}>
-            Alerjiler: {userAllergies.length ? userAllergies.join(", ") : "Yok"}
+            Allergies: {userAllergies.length ? userAllergies.join(", ") : "Yok"}
           </Text>
         </View>
 
-        {/* Mesaj Listesi */}
         <FlatList
           ref={flatListRef}
           data={messages}
@@ -149,13 +130,12 @@ export default function ChatScreen() {
           )}
         />
 
-        {/* Giriş Alanı */}
         <View style={styles.inputContainer}>
           <TextInput
             style={styles.input}
             value={input}
             onChangeText={setInput}
-            placeholder="Mesajınızı yazın..."
+            placeholder="How can I help you..."
             placeholderTextColor="#555"
             multiline
           />
@@ -164,7 +144,7 @@ export default function ChatScreen() {
             onPress={sendMessage}
             disabled={loading}
           >
-            <Text style={styles.sendButtonText}>{loading ? "..." : "Gönder"}</Text>
+            <Text style={styles.sendButtonText}>{loading ? "..." : "Send"}</Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -172,16 +152,33 @@ export default function ChatScreen() {
   );
 }
 
-/* ----------------- Styles ----------------- */
+/* ---------- Styles ---------- */
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#7DAAA5", // ✅ safe area da aynı renkte
+    backgroundColor: "#7DAAA5",
   },
   container: {
     flex: 1,
     padding: 10,
     backgroundColor: "#7DAAA5",
+  },
+  backButton: {
+    position: "absolute",
+    left: 16,
+    zIndex: 20,
+  },
+  backCircle: {
+    backgroundColor: "#fff",
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 3,
   },
   allergyHeader: {
     paddingHorizontal: 8,
@@ -189,7 +186,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#6f9f95",
     borderRadius: 8,
     alignSelf: "flex-start",
-    marginTop: 8,
   },
   allergyHeaderText: { color: "#fff", fontSize: 13 },
   messageBubble: {

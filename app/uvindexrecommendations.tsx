@@ -1,14 +1,8 @@
 // app/uvindexrecommendations.tsx
-import { useLocalSearchParams } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo } from "react";
-import {
-  Platform,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 type RecPack = {
@@ -17,10 +11,7 @@ type RecPack = {
   bullets: string[];
 };
 
-const UV_RECS: Record<
-  "low" | "moderate" | "high" | "veryHigh" | "extreme",
-  RecPack
-> = {
+const UV_RECS: Record<"low" | "moderate" | "high" | "veryHigh" | "extreme", RecPack> = {
   low: {
     title: "Low",
     range: "0–2",
@@ -88,40 +79,39 @@ function uvLevelKey(v: number): keyof typeof UV_RECS {
 
 export default function UVIndexRecommendationsScreen() {
   const params = useLocalSearchParams();
+  const router = useRouter();
+
   const uvNow = useMemo(() => {
     const raw = Array.isArray(params.uv) ? params.uv[0] : params.uv;
     const num = parseFloat(String(raw ?? ""));
-    return Number.isFinite(num) ? num : 6.0; // default
+    return Number.isFinite(num) ? num : 6.0;
   }, [params.uv]);
 
   const key = uvLevelKey(uvNow);
   const pack = UV_RECS[key];
 
   return (
-    <SafeAreaView
-      style={[
-        styles.safeArea,
-        { paddingTop: Platform.OS === "android" ? StatusBar.currentHeight : 0 },
-      ]}
-    >
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: 40 }}
-      >
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+        {/* Geri butonu (üst sol köşe, yuvarlak beyaz arka planlı) */}
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <View style={styles.backCircle}>
+            <Ionicons name="arrow-back" size={22} color="#2b8a7e" />
+          </View>
+        </TouchableOpacity>
+
         <Text style={styles.title}>UV Recommendations</Text>
 
-        {/* Header Info */}
         <View style={styles.headerCard}>
           <Text style={styles.headerLine}>
             Current UV <Text style={styles.bold}>{uvNow.toFixed(1)}</Text> —{" "}
             <Text style={styles.bold}>{pack.title}</Text> ({pack.range})
           </Text>
           <Text style={styles.subtle}>
-            Advice adapts automatically as UV changes.
+            Advice adapts automatically as UV levels change.
           </Text>
         </View>
 
-        {/* Recommendations Card */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>
             {pack.title} ({pack.range})
@@ -148,14 +138,34 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#7DAAA5",
   },
-  scroll: { flex: 1, backgroundColor: "#7DAAA5" },
-  container: { flex: 1 },
+  container: {
+    flex: 1,
+    backgroundColor: "#7DAAA5",
+  },
+  backButton: {
+    position: "absolute",
+    top: 16,
+    left: 16,
+    zIndex: 10,
+  },
+  backCircle: {
+    backgroundColor: "#fff",
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 3,
+  },
   title: {
     color: "#fff",
     fontWeight: "800",
     fontSize: 20,
     textAlign: "center",
-    marginTop: 12,
+    marginTop: 60,
     marginBottom: 8,
   },
   headerCard: {
@@ -185,8 +195,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     alignItems: "flex-start",
   },
-  bulletDot: { width: 18, color: "#2b8a7e", fontSize: 16, lineHeight: 20 },
-  bulletText: { flex: 1, color: "#333", lineHeight: 20 },
+  bulletDot: {
+    width: 18,
+    color: "#2b8a7e",
+    fontSize: 16,
+    lineHeight: 20,
+  },
+  bulletText: {
+    flex: 1,
+    color: "#333",
+    lineHeight: 20,
+  },
   disclaimer: {
     color: "#eaf5f3",
     textAlign: "center",

@@ -1,5 +1,6 @@
-// app/airqualitydetails.tsx
-import { useMemo, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -8,121 +9,77 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context"; // ✅ eklendi
+import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
+import { getAirQuality, getCoords, type AirQualityPoint } from "../services/openMeteo";
 
 /* ───────────────────── Types ───────────────────── */
 type DayKey = "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun";
 const DAY_KEYS: DayKey[] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/* ───────────────────── Utils ───────────────────── */
-const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
-function mulberry32(seed: number) {
-  let t = seed >>> 0;
-  return function () {
-    t += 0x6D2B79F5;
-    let r = Math.imul(t ^ (t >>> 15), 1 | t);
-    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
-    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
-  };
-}
+/* ───────────────────── Fetch weekly AQI ───────────────────── */
+async function makeWeeklyAirQuality(): Promise<Record<DayKey, number[]>> {
+  const { lat, lon } = getCoords();
+  const points: AirQualityPoint[] = await getAirQuality(lat, lon);
 
-const gaussian = (x: number, mu: number, sigma: number) => {
-  const z = (x - mu) / sigma;
-  return Math.exp(-0.5 * z * z);
-};
-
-/* ───────────────────── AQI simulator ───────────────────── */
-function simulateAQIDay(params: {
-  seed: number;
-  morningCenter: number;
-  afternoonCenter: number;
-  morningAmp: number;
-  afternoonAmp: number;
-  baseline: number;
-}) {
-  const { seed: sd, morningCenter, afternoonCenter, morningAmp, afternoonAmp, baseline } = params;
-  const rand = mulberry32(sd);
-  const arr: number[] = [];
-
-  for (let h = 0; h <= 24; h++) {
-    const sigmaM = 1.8 + rand() * 0.6;
-    const sigmaA = 2.6 + rand() * 0.9;
-
-    let v =
-      baseline +
-      morningAmp * gaussian(h, morningCenter, sigmaM) +
-      afternoonAmp * gaussian(h, afternoonCenter, sigmaA);
-
-    if (h > 17) v -= (h - 17) * (8 + rand() * 4);
-    v += (rand() - 0.5) * 6;
-
-    arr.push(clamp(v, 0, 500));
+  if (!points || points.length === 0) {
+    console.warn("No AQI data, using dummy");
+    return Object.fromEntries(DAY_KEYS.map(d => [d, Array(25).fill(0)])) as Record<DayKey, number[]>;
   }
-  return arr;
-}
 
-function makeWeeklyAQI(): Record<DayKey, number[]> {
-  const out: Record<DayKey, number[]> = {} as any;
-  DAY_KEYS.forEach((d, idx) => {
-    const r = mulberry32(777 + idx);
-    const baseline = 18 + r() * 30;
-    const morningAmp = 20 + r() * 90;
-    const afternoonAmp = 60 + r() * 140;
-    const morningCenter = 8.5 + (r() - 0.5) * 1.0;
-    const afternoonCenter = 15 + (r() - 0.5) * 1.2;
+  const week: Record<DayKey, number[]> = {
+    Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [], Sun: []
+  };
 
-    out[d] = simulateAQIDay({
-      seed: 9300 + idx,
-      baseline,
-      morningAmp,
-      afternoonAmp,
-      morningCenter,
-      afternoonCenter,
-    });
+  points.forEach((p) => {
+    const d = new Date(p.time);
+    const day = d.toLocaleDateString("en-US", { weekday: "short" }) as DayKey;
+    const h = d.getHours();
+    week[day][h] = p.european_aqi ?? 0;
   });
-  return out;
-}
 
-const weeklyAQI = makeWeeklyAQI();
+  // eksik saatleri doldur
+  (Object.keys(week) as DayKey[]).forEach((day) => {
+    for (let h = 0; h <= 24; h++) {
+      if (typeof week[day][h] !== "number") week[day][h] = 0;
+    }
+  });
+
+  return week;
+}
 
 /* ───────────────────── Chart helpers ───────────────────── */
-const Y_MAX = 500;
-const TICKS_Y = [0, 50, 100, 150, 200, 300, 400, 500];
+const Y_MAX = 100;
+const TICKS_Y = [0, 20, 40, 60, 80, 100];
 const TICKS_X = [0, 6, 12, 18, 24];
 
-const AQI_BANDS = [
-  { from: 0, to: 50, label: "Good", color: "#66BB6A" },
-  { from: 50, to: 100, label: "Moderate", color: "#FFEE58" },
-  { from: 100, to: 150, label: "USG", color: "#FFA726" },
-  { from: 150, to: 200, label: "Unhealthy", color: "#EF5350" },
-  { from: 200, to: 300, label: "Very Unhealthy", color: "#8E24AA" },
-  { from: 300, to: 500, label: "Hazardous", color: "#6D4C41" },
+const EU_AQI_BANDS = [
+  { from: 0, to: 20, label: "Good", color: "#4CAF50" },
+  { from: 20, to: 40, label: "Fair", color: "#8BC34A" },
+  { from: 40, to: 60, label: "Moderate", color: "#FFEB3B" },
+  { from: 60, to: 80, label: "Poor", color: "#FF9800" },
+  { from: 80, to: 100, label: "Very Poor", color: "#F44336" },
 ] as const;
 
 const levelFor = (v: number) => {
-  if (v <= 50) return AQI_BANDS[0];
-  if (v <= 100) return AQI_BANDS[1];
-  if (v <= 150) return AQI_BANDS[2];
-  if (v <= 200) return AQI_BANDS[3];
-  if (v <= 300) return AQI_BANDS[4];
-  return AQI_BANDS[5];
+  if (v <= 20) return EU_AQI_BANDS[0];
+  if (v <= 40) return EU_AQI_BANDS[1];
+  if (v <= 60) return EU_AQI_BANDS[2];
+  if (v <= 80) return EU_AQI_BANDS[3];
+  return EU_AQI_BANDS[4];
 };
 
 /* ───────────────────── Chart Component ───────────────────── */
-function AQILineChart({ data, width, height = 240 }: { data: number[]; width: number; height?: number }) {
+function AQILineChart({ data, width, height = 220 }: { data: number[]; width: number; height?: number }) {
   const PAD_L = 44, PAD_B = 22, PAD_T = 10, PAD_R = 10;
   const w = width - PAD_L - PAD_R;
   const h = height - PAD_T - PAD_B;
   const x = (hour: number) => PAD_L + (hour / 24) * w;
   const y = (val: number) => PAD_T + (1 - val / Y_MAX) * h;
 
-  const path = useMemo(
-    () => data.map((v, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(v)}`).join(" "),
-    [data, width, height]
-  );
+  const path = useMemo(() => data.map((v, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(v)}`).join(" "), [data, width, height]);
 
   const { peakHour, peakVal } = useMemo(() => {
     let ph = 0, pv = -1;
@@ -134,7 +91,7 @@ function AQILineChart({ data, width, height = 240 }: { data: number[]; width: nu
     <Svg width={width} height={height}>
       <Rect x={0} y={0} width={width} height={height} fill="#fff" rx={12} />
 
-      {AQI_BANDS.map((b, i) => {
+      {EU_AQI_BANDS.map((b, i) => {
         const y1 = y(b.to), y2 = y(b.from);
         return (
           <Rect
@@ -149,40 +106,25 @@ function AQILineChart({ data, width, height = 240 }: { data: number[]; width: nu
         );
       })}
 
-      {/* Y-axis */}
-      <G>
-        {TICKS_Y.map((t) => (
-          <G key={`hy-${t}`}>
-            <Line x1={PAD_L} y1={y(t)} x2={width - PAD_R} y2={y(t)}
-                  stroke={t === 0 ? "#C7C7C7" : "#E8E8E8"}
-                  strokeDasharray={t === 0 ? "0" : "4 4"} strokeWidth={1} />
-            <SvgText x={PAD_L - 6} y={y(t) + 4} fontSize={10} textAnchor="end" fill="#5a5a5a">
-              {t}
-            </SvgText>
-          </G>
-        ))}
-      </G>
+      {TICKS_Y.map((t) => (
+        <G key={t}>
+          <Line x1={PAD_L} y1={y(t)} x2={width - PAD_R} y2={y(t)} stroke="#E8E8E8" strokeDasharray="4 4" />
+          <SvgText x={PAD_L - 6} y={y(t) + 4} fontSize={10} textAnchor="end" fill="#5a5a5a">{t}</SvgText>
+        </G>
+      ))}
 
-      {/* X-axis */}
-      <G>
-        {TICKS_X.map((t) => (
-          <G key={`vx-${t}`}>
-            <Line x1={x(t)} y1={PAD_T} x2={x(t)} y2={PAD_T + h} stroke="#f0f0f0" strokeWidth={1} />
-            <SvgText x={x(t)} y={PAD_T + h + 14} fontSize={10} textAnchor="middle" fill="#5a5a5a">
-              {String(t).padStart(2, "0")}
-            </SvgText>
-          </G>
-        ))}
-      </G>
+      {TICKS_X.map((t) => (
+        <G key={t}>
+          <Line x1={x(t)} y1={PAD_T} x2={x(t)} y2={PAD_T + h} stroke="#f0f0f0" />
+          <SvgText x={x(t)} y={PAD_T + h + 14} fontSize={10} textAnchor="middle" fill="#5a5a5a">{String(t).padStart(2, "0")}</SvgText>
+        </G>
+      ))}
 
-      {/* Main AQI line */}
       <Path d={path} fill="none" stroke="#2b8a7e" strokeWidth={2.5} />
-
-      {/* Peak marker */}
       <G>
         <Line x1={x(peakHour)} y1={y(0)} x2={x(peakHour)} y2={y(peakVal)} stroke="#c2e7e2" strokeDasharray="4 4" />
         <Circle cx={x(peakHour)} cy={y(peakVal)} r={4} fill="#2b8a7e" />
-        <Rect x={x(peakHour) - 32} y={y(peakVal) - 28} width={64} height={18} rx={4} fill="#2b8a7e" />
+        <Rect x={x(peakHour) - 30} y={y(peakVal) - 28} width={60} height={18} rx={4} fill="#2b8a7e" />
         <SvgText x={x(peakHour)} y={y(peakVal) - 15} fill="#fff" fontSize={10} textAnchor="middle">
           {`${hourLabel(peakHour)} • ${Math.round(peakVal)} (${levelFor(peakVal).label})`}
         </SvgText>
@@ -195,49 +137,43 @@ function AQILineChart({ data, width, height = 240 }: { data: number[]; width: nu
 export default function AirQualityDetailsScreen() {
   const { width } = useWindowDimensions();
   const [selected, setSelected] = useState<DayKey>("Mon");
+  const [weeklyAQI, setWeeklyAQI] = useState<Record<DayKey, number[]> | null>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const data = await makeWeeklyAirQuality();
+        setWeeklyAQI(data);
+      } catch (err) {
+        console.error("AQI fetch error:", err);
+        setWeeklyAQI(Object.fromEntries(DAY_KEYS.map(d => [d, Array(25).fill(0)])) as Record<DayKey, number[]>);
+      }
+    })();
+  }, []);
 
   const summary = useMemo(() => {
+    if (!weeklyAQI) return ["Loading data..."];
     const arr = weeklyAQI[selected];
     const now = Math.round(arr[new Date().getHours()] ?? 0);
     let maxV = -1, maxH = 0;
     arr.forEach((v, i) => { if (v > maxV) { maxV = v; maxH = i; } });
-
-    const EPS = 10;
-    let start = arr.findIndex((v) => v > EPS);
-    if (start === -1) start = 0;
-    let lastAbove = -1;
-    for (let i = start; i < arr.length; i++) if (arr[i] > EPS) lastAbove = i;
-    let end = lastAbove === -1 ? arr.length - 1 : lastAbove;
-
-    const slice = arr.slice(start, end + 1);
-    const avg = slice.length ? slice.reduce((s, v) => s + v, 0) / slice.length : 0;
-
-    let maxStreak = 0, cur = 0;
-    arr.forEach((v) => { cur = v >= 101 ? cur + 1 : 0; maxStreak = Math.max(maxStreak, cur); });
-
-    let morningGoodEnd = -1;
-    for (let i = 0; i <= 11; i++) if (arr[i] <= 50) morningGoodEnd = i;
-    let eveningGoodStart = -1;
-    for (let i = 15; i <= 24; i++) if (arr[i] <= 50) { eveningGoodStart = i; break; }
-
-    const cleaner =
-      morningGoodEnd >= 0 && eveningGoodStart >= 0
-        ? `Cleaner-air windows are usually before ${hourLabel(morningGoodEnd + 1)} and after ${hourLabel(eveningGoodStart)} (Good, ≤50).`
-        : `Prefer hours that remain in Good (≤50), often early morning and late evening.`;
-
     return [
-      `Current AQI around ${now} — ${levelFor(now).label}. Peak near ${hourLabel(maxH)} at ${Math.round(maxV)} (${levelFor(maxV).label}).`,
-      `Daytime average ≈ ${Math.round(avg)} (from ${hourLabel(start)} to ${hourLabel(end)}). ${maxStreak >= 2 ? `USG/Unhealthy (101+) lasts about ${maxStreak}h.` : `Limited USG/Unhealthy duration expected.`}`,
-      cleaner,
+      `Current AQI: ${now} (${levelFor(now).label}).`,
+      `Peak around ${hourLabel(maxH)} at ${Math.round(maxV)} (${levelFor(maxV).label}).`,
+      `Daytime average ≈ ${(arr.reduce((s,v)=>s+v,0)/arr.length).toFixed(1)}.`
     ];
-  }, [selected]);
+  }, [selected, weeklyAQI]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <Ionicons name="arrow-back-circle" size={36} color="#fff" />
+        </TouchableOpacity>
+
         <Text style={styles.title}>Air Quality Details</Text>
 
-        {/* Day selector */}
         <View style={styles.weekRow}>
           {DAY_KEYS.map((d) => {
             const active = selected === d;
@@ -249,18 +185,20 @@ export default function AirQualityDetailsScreen() {
           })}
         </View>
 
-        {/* Chart */}
         <View style={styles.chartCard}>
-          <AQILineChart data={weeklyAQI[selected]} width={width - 32} />
+          {weeklyAQI ? (
+            <AQILineChart data={weeklyAQI[selected]} width={width - 32} />
+          ) : (
+            <Text style={{ textAlign: "center", color: "#444" }}>Loading chart…</Text>
+          )}
         </View>
 
-        {/* Details */}
         <View style={styles.detailsCard}>
           <Text style={styles.blockTitle}>Today’s Overview</Text>
           {summary.map((s, i) => (
             <Text key={i} style={styles.p}>{s}</Text>
           ))}
-          <Text style={styles.foot}>Source: demo generator • Axis: X=hours (00→24), Y=AQI (0–500)</Text>
+          <Text style={styles.foot}>Source: Open-Meteo • Axis: X=hours (00→24), Y=European AQI (0–100)</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -269,12 +207,10 @@ export default function AirQualityDetailsScreen() {
 
 /* ───────────────────── Styles ───────────────────── */
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: "#7DAAA5", // ✅ SafeAreaView rengi
-  },
+  safeArea: { flex: 1, backgroundColor: "#7DAAA5" },
   container: { flex: 1, backgroundColor: "#7DAAA5" },
-  title: { color: "#fff", fontWeight: "800", fontSize: 20, textAlign: "center", marginTop: 12, marginBottom: 8 },
+  backButton: { position: "absolute", top: 16, left: 16, zIndex: 10 },
+  title: { color: "#fff", fontWeight: "800", fontSize: 20, textAlign: "center", marginTop: 60, marginBottom: 8 },
   weekRow: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 16, marginBottom: 10 },
   dayChip: { backgroundColor: "rgba(255,255,255,0.25)", paddingVertical: 8, paddingHorizontal: 10, borderRadius: 24, minWidth: 42, alignItems: "center" },
   dayChipActive: { backgroundColor: "#fff" },

@@ -1,132 +1,219 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { Dimensions, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context'; // ✅ eklendi
+// app/dailyreports.tsx
+import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { API_URL } from "../services/client";
 
-const backgroundColor = '#7DAAA5';
-const cardBackground = '#F2F2F2';
-const textColor = '#000';
+/* ─────────────── Types ─────────────── */
+type HourlyResp = number[];
 
-const screenWidth = Dimensions.get('window').width;
+/* ─────────────── Helpers ─────────────── */
+const mean = (arr: number[]) =>
+  arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : NaN;
 
-const recommendations = [
-  [
-    'High pollen count today. Consider wearing a mask when outside.',
-    'Limit outdoor activities during 8:00–10:00. Keep windows closed to prevent pollens from entering your home.',
-  ],
-  [
-    'Humidity is above 70%. Stay hydrated and avoid heavy fabrics.',
-    'High humidity may cause discomfort, avoid intense outdoor activities.',
-  ],
-  [
-    'It’s a sunny day! You should apply sunscreen minimum in 50 SPF.',
-    'Protect your skin and eyes. Seek shade during midday hours to reduce UV exposure.',
-  ],
-  [
-    'Thick fog expected! Drive carefully and use low beam headlights.',
-    'Fog can make surfaces slippery! Watch your step when walking outside. Reduced oxygen levels may affect your asthma.',
-  ],
-];
+function uvLabel(v: number) {
+  if (v < 3) return "Low";
+  if (v < 6) return "Moderate";
+  if (v < 8) return "High";
+  if (v < 11) return "Very High";
+  return "Extreme";
+}
+function aqiLabel(a: number) {
+  if (a <= 50) return "Good";
+  if (a <= 100) return "Moderate";
+  if (a <= 150) return "Unhealthy (Sensitive)";
+  if (a <= 200) return "Unhealthy";
+  if (a <= 300) return "Very Unhealthy";
+  return "Hazardous";
+}
+function pollenLabel(p: number) {
+  if (p < 1) return "Low";
+  if (p < 2) return "Moderate";
+  if (p < 3) return "High";
+  if (p < 4) return "Very High";
+  return "Extreme";
+}
 
-export default function DailyReportScreen() {
-  const router = useRouter();
+/* ─────────────── Main Screen ─────────────── */
+export default function DailyReportsScreen() {
+  const [loading, setLoading] = useState(true);
+  const [uvHourly, setUvHourly] = useState<HourlyResp>([]);
+  const [aqiHourly, setAqiHourly] = useState<HourlyResp>([]);
+  const [pollenHourly, setPollenHourly] = useState<HourlyResp>([]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setLoading(true);
+
+        const [uvRes, aqiRes, polRes] = await Promise.all([
+          fetch(`${API_URL}/uv/hourly?lat=39.9&lon=32.8`),
+          fetch(`${API_URL}/aqi/hourly?lat=39.9&lon=32.8`),
+          fetch(`${API_URL}/pollen/hourly?lat=39.9&lon=32.8`),
+        ]);
+
+        const uvData = (await uvRes.json())?.hours || [];
+        const aqiData = (await aqiRes.json())?.hours || [];
+        const polData = (await polRes.json())?.hours || [];
+
+        setUvHourly(uvData.slice(0, 24));
+        setAqiHourly(aqiData.slice(0, 24));
+        setPollenHourly(polData.slice(0, 24));
+      } catch (err: any) {
+        Alert.alert("Fetch failed", err?.message ?? "Unknown error");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  /* Ortalama değerleri hesapla */
+  const avgUV = useMemo(() => mean(uvHourly), [uvHourly]);
+  const avgAQI = useMemo(() => mean(aqiHourly), [aqiHourly]);
+  const avgPollen = useMemo(() => mean(pollenHourly), [pollenHourly]);
+
+  /* Seviyeleri belirle */
+  const uvLevel = uvLabel(avgUV);
+  const aqiLevel = aqiLabel(avgAQI);
+  const pollenLevel = pollenLabel(avgPollen);
+
+  /* Açıklama metinleri */
+  const uvText = uvMessage(uvLevel);
+  const aqiText = aqiMessage(aqiLevel);
+  const pollenText = pollenMessage(pollenLevel);
 
   return (
-    <SafeAreaView style={styles.safeArea}> {/* ✅ SafeAreaView ile sarmalandı */}
-      <ScrollView style={styles.container} contentContainerStyle={{ padding: 16 }}>
-        {/* Header: Geri oku + Logo */}
-        <View style={styles.header}>
-          {/* Geri oku */}
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={28} color={textColor} />
-          </TouchableOpacity>
+    <SafeAreaView style={styles.safe}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
+        <TouchableOpacity style={styles.back} onPress={() => console.log("back")}>
+          <Ionicons name="arrow-back-circle" size={36} color="#fff" />
+        </TouchableOpacity>
 
-          {/* Logo ortada */}
-          <View style={styles.logoContainer}>
-            <Image
-              source={require('../assets/logo.png')}
-              style={styles.logo}
-            />
-          </View>
-        </View>
+        <Text style={styles.header}>Today’s Environmental Overview</Text>
 
-        {/* Başlık */}
-        <View style={styles.titleContainer}>
-          <Text style={styles.title}>Daily Report</Text>
-        </View>
-
-        {/* Tavsiyeler */}
-        {recommendations.map((lines, index) => (
-          <View key={index} style={styles.card}>
-            {lines.map((line, idx) => (
-              <Text key={idx} style={styles.cardText}>
-                • {line}
+        {loading ? (
+          <ActivityIndicator size="large" color="#fff" style={{ marginTop: 30 }} />
+        ) : (
+          <>
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>☀️ UV Index — {uvLevel}</Text>
+              <Text style={styles.valueText}>
+                Daily Average: {avgUV.toFixed(1)} / 11
               </Text>
-            ))}
-          </View>
-        ))}
+              <Text style={styles.desc}>{uvText}</Text>
+            </View>
+
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>🌫 Air Quality — {aqiLevel}</Text>
+              <Text style={styles.valueText}>
+                Daily Average: {avgAQI.toFixed(0)} / 500
+              </Text>
+              <Text style={styles.desc}>{aqiText}</Text>
+            </View>
+
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>🌾 Pollen Level — {pollenLevel}</Text>
+              <Text style={styles.valueText}>
+                Daily Average: {avgPollen.toFixed(1)} / 5
+              </Text>
+              <Text style={styles.desc}>{pollenText}</Text>
+            </View>
+
+            <Text style={styles.footer}>
+              All data reflect today’s average environmental conditions.  
+              Source: Open-Meteo API
+            </Text>
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-/* ---------------- Styles ---------------- */
+/* ─────────────── Messages ─────────────── */
+function uvMessage(level: string) {
+  switch (level) {
+    case "Low":
+      return "UV exposure is low today. Perfect for spending time outside safely, though sunglasses are still recommended for eye comfort.";
+    case "Moderate":
+      return "Moderate UV levels — sunscreen (SPF 30+) and shade during midday hours (11 AM – 3 PM) are advised.";
+    case "High":
+      return "High UV radiation today. Apply SPF 50+, wear a hat and sunglasses, and avoid direct sunlight around noon.";
+    case "Very High":
+      return "Very high UV risk. Limit outdoor time between 10 AM and 4 PM and use strong UV protection.";
+    default:
+      return "Extreme UV intensity — unprotected exposure may cause burns within minutes. Stay indoors or in full shade.";
+  }
+}
+
+function aqiMessage(level: string) {
+  switch (level) {
+    case "Good":
+      return "Air quality is excellent — clear skies and easy breathing for everyone. Perfect for exercise and outdoor activities.";
+    case "Moderate":
+      return "Air quality is fair. Sensitive individuals may notice mild irritation during outdoor activities.";
+    case "Unhealthy (Sensitive)":
+      return "Air is slightly polluted. People with asthma or allergies should minimize time outside.";
+    case "Unhealthy":
+      return "Unhealthy air today. Consider staying indoors and keeping windows closed during the afternoon.";
+    case "Very Unhealthy":
+      return "Very poor air quality — even healthy individuals may feel discomfort. Use masks if necessary.";
+    default:
+      return "Hazardous air conditions. Avoid outdoor exposure and use air purifiers indoors if possible.";
+  }
+}
+
+function pollenMessage(level: string) {
+  switch (level) {
+    case "Low":
+      return "Pollen levels are low. Ideal day for outdoor plans with little risk of allergic reactions.";
+    case "Moderate":
+      return "Moderate pollen levels may cause mild discomfort for allergy-prone individuals. Keep windows closed and shower after being outdoors.";
+    case "High":
+      return "High pollen concentration. Sensitive individuals should avoid long exposure and use antihistamines if prescribed.";
+    case "Very High":
+      return "Very high pollen day — strong reactions likely for those with allergies. Limit time outside and consider air filtration.";
+    default:
+      return "Extreme pollen count — severe allergy risk. Stay indoors and avoid outdoor activities whenever possible.";
+  }
+}
+
+/* ─────────────── Styles ─────────────── */
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor,
-  },
-  container: {
-    flex: 1,
-    backgroundColor,
-  },
+  safe: { flex: 1, backgroundColor: "#7DAAA5" },
+  back: { position: "absolute", top: 16, left: 16, zIndex: 10 },
   header: {
-    position: 'relative',
-    height: 80,
+    color: "#fff",
+    fontSize: 22,
+    fontWeight: "700",
+    textAlign: "center",
+    marginTop: 60,
     marginBottom: 16,
-  },
-  backButton: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    padding: 8,
-  },
-  logoContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: '100%',
-  },
-  logo: {
-    width: 80,
-    height: 80,
-    resizeMode: 'contain',
-  },
-  titleContainer: {
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#fff',
-    backgroundColor: '#3B7D74',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 6,
   },
   card: {
-    backgroundColor: cardBackground,
-    padding: 12,
+    backgroundColor: "#fff",
+    marginHorizontal: 16,
+    borderRadius: 14,
+    padding: 16,
     marginBottom: 16,
-    borderRadius: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 1,
   },
-  cardText: {
-    color: textColor,
-    marginBottom: 4,
-    lineHeight: 20,
+  cardTitle: { fontWeight: "700", fontSize: 18, color: "#2b2b2b", marginBottom: 4 },
+  valueText: { fontSize: 14, color: "#555", marginBottom: 8 },
+  desc: { color: "#333", lineHeight: 20 },
+  footer: {
+    textAlign: "center",
+    color: "#f3f3f3",
+    marginTop: 16,
+    fontSize: 13,
+    paddingHorizontal: 16,
   },
 });

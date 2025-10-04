@@ -1,3 +1,5 @@
+import { Ionicons } from "@expo/vector-icons"; // ✅ Back icon
+import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ScrollView,
@@ -7,34 +9,16 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context"; // ✅ EKLENDİ
+import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { getCoords, getUVandPollen, type UVPollenPoint } from "../services/openMeteo";
 
-/* ───────────────── Types ──────────────── */
 type DayKey = "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun";
 const DAY_KEYS: DayKey[] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/* ───────────────── Utils ──────────────── */
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
-function mulberry32(seed: number) {
-  let t = seed >>> 0;
-  return function () {
-    t += 0x6D2B79F5;
-    let r = Math.imul(t ^ (t >>> 15), 1 | t);
-    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
-    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const gaussian = (x: number, mu: number, sigma: number) => {
-  const z = (x - mu) / sigma;
-  return Math.exp(-0.5 * z * z);
-};
-
-/* ─────────────── Haftalık demo veri ─────────────── */
 async function makeWeeklyPollen(): Promise<Record<DayKey, number[]>> {
   const { lat, lon } = getCoords();
   const points: UVPollenPoint[] = await getUVandPollen(lat, lon);
@@ -81,7 +65,6 @@ async function makeWeeklyPollen(): Promise<Record<DayKey, number[]>> {
   return week;
 }
 
-/* ─────────────── Chart helpers ─────────────── */
 const Y_MAX = 5;
 const TICKS_Y = [0, 1, 2, 3, 4, 5];
 const TICKS_X = [0, 6, 12, 18, 24];
@@ -136,11 +119,11 @@ function PollenLineChart({ data, width, height = 220 }: ChartProps) {
   );
 }
 
-/* ─────────────── Screen ─────────────── */
 export default function PollenDetailsScreen() {
   const { width } = useWindowDimensions();
   const [selected, setSelected] = useState<DayKey>("Mon");
   const [weeklyPollen, setWeeklyPollen] = useState<Record<DayKey, number[]> | null>(null);
+  const router = useRouter(); // ✅ Router for back button
 
   useEffect(() => {
     (async () => {
@@ -203,6 +186,11 @@ export default function PollenDetailsScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+        {/* Back button orta üst */}
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <Ionicons name="arrow-back-circle" size={36} color="#fff" />
+        </TouchableOpacity>
+
         <Text style={styles.title}>Pollen Details</Text>
 
         <View style={styles.weekRow}>
@@ -236,19 +224,19 @@ export default function PollenDetailsScreen() {
   );
 }
 
-/* ─────────────── Styles ─────────────── */
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#7DAAA5", // ✅ Safe area rengi
+    backgroundColor: "#7DAAA5",
   },
   container: { flex: 1, backgroundColor: "#7DAAA5" },
+  backButton: { position: "absolute", top: 16, left: 16, zIndex: 10 },
   title: {
     color: "#fff",
     fontWeight: "800",
     fontSize: 20,
     textAlign: "center",
-    marginTop: 12,
+    marginTop: 60,
     marginBottom: 8,
   },
   weekRow: {

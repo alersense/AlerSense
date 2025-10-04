@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context"; // ✅ eklendi
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const backgroundColor = "#7DAAA5";
 const boxBackground = "#448F88";
@@ -70,7 +70,7 @@ export default function HumidityScreen() {
   const router = useRouter();
 
   return (
-    <SafeAreaView style={styles.safeArea}> {/* ✅ çakışma önlendi */}
+    <SafeAreaView style={styles.safeArea}> 
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={{ padding: 16 }}

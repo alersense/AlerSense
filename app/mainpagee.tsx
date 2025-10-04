@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context"; // ✅ eklendi
+import { SafeAreaView } from "react-native-safe-area-context";
 import { PollenIndexBar, UVIndexBar } from "../components/Indicators";
 import RoundMeter from "../components/RoundMeter";
 import { API_URL } from "../services/client";
@@ -45,12 +45,14 @@ export default function HomeScreen() {
           method: "GET",
           signal: ac.signal,
         });
-
+        
         const data: Partial<IndicesResp> = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error((data as any)?.error || `HTTP ${res.status}`);
 
         setUv(Number.isFinite(Number(data.uv)) ? Number(data.uv) : 0);
-        setAqi(Number.isFinite(Number(data.aqi)) ? Number(data.aqi) : 0);
+        const european_aqi = Number((data.aqi) ? Number(data.aqi) : 0);
+        setAqi(Number.isFinite(european_aqi) ? european_aqi : 0);
+        
         setPollen(Number.isFinite(Number(data.pollen)) ? Number(data.pollen) : 0);
       } catch (err: any) {
         if (err?.name !== "AbortError") {
@@ -68,7 +70,7 @@ export default function HomeScreen() {
   const showSkeleton = loading || uv === null || aqi === null || pollen === null;
 
   return (
-    <SafeAreaView style={styles.safeArea}>  {/* ✅ tüm sayfa buraya sarıldı */}
+    <SafeAreaView style={styles.safeArea}>  
       <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
         {/* Geri Butonu */}
         
@@ -109,7 +111,13 @@ export default function HomeScreen() {
         </IndexCard>
 
         {/* Daily Reports */}
-        <TouchableOpacity style={styles.dailyReportButton} onPress={() => router.push("/dailyreports")}>
+        <TouchableOpacity style={styles.dailyReportButton} onPress={() =>
+      router.push({
+        pathname: "/dailyreports",
+        params: { lat: String(lat), lon: String(lon), name: userName },
+      })
+    }
+    >
           <Text style={styles.dailyReportText}>See the daily report</Text>
         </TouchableOpacity>
 
@@ -170,7 +178,7 @@ function IndexCard({ title, children, onRecommendationsPress, onDetailsPress }: 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#7DAAA5", // ✅ arka plan SafeArea'ya da uygulandı
+    backgroundColor: "#7DAAA5", 
   },
   container: {
     flex: 1,

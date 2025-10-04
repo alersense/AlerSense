@@ -1,6 +1,6 @@
 // --- Tipler ---
 export type WeatherPoint = {
-  time: string;                // ISO timestamp
+  time: string;                // ISO 
   temperature_2m?: number;
   precipitation?: number;
   wind_speed_10m?: number;
@@ -21,7 +21,8 @@ export type UVPollenPoint = {
 
 export type AirQualityPoint = {
   time: string;
-  epa_aqi?: number;
+  european_aqi?: number;     
+  epa_aqi?: number;          // (ABD standardı, opsiyonel kalsın)
   pm10?: number;
   pm2_5?: number;
   carbon_monoxide?: number;
@@ -29,6 +30,7 @@ export type AirQualityPoint = {
   sulphur_dioxide?: number;
   ozone?: number;
 };
+
 
 export async function getAirQuality(lat?: number, lon?: number): Promise<AirQualityPoint[]> {
   const { lat: LAT, lon: LON } = (lat != null && lon != null)
@@ -38,10 +40,10 @@ export async function getAirQuality(lat?: number, lon?: number): Promise<AirQual
   const url = withParams(BASE_AIR, {
     latitude: LAT,
     longitude: LON,
-    // 🔹 Burada european_aqi isteğini özellikle ekliyoruz:
     hourly: "pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,european_aqi",
     timezone: "Europe/Istanbul",
   });
+  console.log("🌐 AQI URL:", url);
 
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Open-Meteo AQI error: ${res.status}`);
@@ -85,7 +87,7 @@ export function getCoords() {
 }
 
 // --- Fonksiyonlar ---
-// Saatlik sıcaklık, yağış, rüzgar, nem
+// Saatlik sıcaklık, yağış, rüzgar
 export async function getWeather(lat?: number, lon?: number): Promise<WeatherPoint[]> {
   const { lat: LAT, lon: LON } = (lat != null && lon != null) ? { lat, lon } : CURRENT_COORDS;
 
@@ -173,6 +175,22 @@ export async function getUVandPollen(lat?: number, lon?: number): Promise<UVPoll
 
   return Array.from(map.values()).sort((a, b) => a.time.localeCompare(b.time));
 }
+export async function getCurrentAirQualityValue(lat?: number, lon?: number): Promise<{ value: number, all: AirQualityPoint[] }> {
+  const data = await getAirQuality(lat, lon);
+
+  const nowIso = new Date().toISOString().slice(0, 13);
+  let current = data.find(d => d.time.startsWith(nowIso));
+
+  if (!current || current.european_aqi == null) {
+    current = data.find(d => d.european_aqi != null);
+  }
+
+  return {
+    value: current?.european_aqi ?? 0,
+    all: data
+  };
+}
+
 
 // --- Debug bloğu (sadece development) ---
 if (__DEV__) {
@@ -184,9 +202,10 @@ if (__DEV__) {
       const [weather, uvp, aqi] = await Promise.all([
         getWeather(),       // param vermezsen CURRENT_COORDS
         getUVandPollen(),   // param vermezsen CURRENT_COORDS
-        getAirQuality(),    // param vermezsen CURRENT_COORDS
+        getAirQuality(),   // param vermezsen CURRENT_COORDS
       ]);
-
+      
+      console.log("AAAAAAAAA AİR QUALİTY:", aqi.slice(0, 2));
       console.log("📍 Coords used:", { lat, lon });
       console.log("🌡️ Weather sample (0..1):", weather.slice(0, 2));
       console.log("☀️ UV & Pollen sample (0..1):", uvp.slice(0, 2));
@@ -197,7 +216,9 @@ if (__DEV__) {
         tempC: weather[0]?.temperature_2m,
         uv: uvp[0]?.uv_index,
         grass: uvp[0]?.grass_pollen,
+        aqi: aqi[0]?.european_aqi, // ✅ EKLENDİ
       };
+      
       console.log("📊 NOW:", now);
     } catch (e) {
       console.error("❌ DEBUG ERROR:", e);

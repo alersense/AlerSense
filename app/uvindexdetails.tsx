@@ -1,5 +1,8 @@
 // app/uvindexdetails.tsx
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
+
 import {
   Platform,
   ScrollView,
@@ -270,6 +273,7 @@ function UVLineChart({ data, width, height = 220 }: ChartProps) {
 
 /* ───────────────────── Screen ───────────────────── */
 export default function UVIndexDetailsScreen() {
+  const router = useRouter();
   const { width } = useWindowDimensions();
   const [selected, setSelected] = useState<DayKey>("Mon");
 
@@ -317,6 +321,13 @@ export default function UVIndexDetailsScreen() {
         { paddingTop: Platform.OS === "android" ? StatusBar.currentHeight : 0 },
       ]}
     >
+            {/* 🔙 Geri butonu (Settings ekranındakiyle aynı stil) */}
+            <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <View style={styles.backIconWrapper}>
+          <Ionicons name="arrow-back" size={24} color="#2b8a7e" />
+        </View>
+      </TouchableOpacity>
+
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={{ paddingBottom: 40 }}
@@ -380,6 +391,22 @@ const styles = StyleSheet.create({
     marginTop: 12,
     marginBottom: 8,
   },
+  backButton: {
+    position: "absolute",
+    top: 40,
+    left: 16,
+    zIndex: 20,
+  },
+  backIconWrapper: {
+    backgroundColor: "#fff",
+    borderRadius: 30,
+    padding: 8,
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 3,
+  },
+
   weekRow: {
     flexDirection: "row",
     justifyContent: "space-between",

@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
@@ -10,7 +11,7 @@ import {
   View,
 } from "react-native";
 import DropDownPicker from "react-native-dropdown-picker";
-import { SafeAreaView } from "react-native-safe-area-context"; // ✅ EKLENDİ
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../hooks/useAuth";
 import { updatePassword, updateProfile } from "../services/user";
 
@@ -23,7 +24,6 @@ export default function SettingsScreen() {
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [passwordStatus, setPasswordStatus] = useState("");
-
   const [allergyOpen, setAllergyOpen] = useState(false);
   const [allergyValue, setAllergyValue] = useState<string[]>([]);
   const [allergyItems, setAllergyItems] = useState([
@@ -40,14 +40,11 @@ export default function SettingsScreen() {
   ]);
   const [allergyStatus, setAllergyStatus] = useState("");
 
-  // ----------------- Navigation -----------------
-  const handleBack = () => router.back();
   const handleLogout = async () => {
     await signOut();
     router.replace("/create_account");
   };
 
-  // ----------------- Handlers -----------------
   const handleChangeUsername = async () => {
     if (!newUsername) return setUsernameStatus("Please enter a new username");
     if (!user) return setUsernameStatus("Not logged in");
@@ -61,21 +58,11 @@ export default function SettingsScreen() {
   };
 
   const handleChangePassword = async () => {
-    if (!oldPassword || !newPassword) {
-      setPasswordStatus("Fill both password fields");
-      setTimeout(() => setPasswordStatus(""), 2000);
-      return;
-    }
-    if (newPassword.length < 8) {
-      setPasswordStatus("New password must be at least 8 characters");
-      setTimeout(() => setPasswordStatus(""), 2000);
-      return;
-    }
-    if (!user) {
-      setPasswordStatus("Not logged in");
-      setTimeout(() => setPasswordStatus(""), 2000);
-      return;
-    }
+    if (!oldPassword || !newPassword)
+      return setPasswordStatus("Fill both password fields");
+    if (newPassword.length < 8)
+      return setPasswordStatus("Password must be at least 8 characters");
+    if (!user) return setPasswordStatus("Not logged in");
 
     try {
       await updatePassword(user.email, oldPassword, newPassword);
@@ -84,38 +71,35 @@ export default function SettingsScreen() {
       setNewPassword("");
     } catch (e: any) {
       setPasswordStatus("Failed: " + e.message);
-    } finally {
-      setTimeout(() => setPasswordStatus(""), 2000);
     }
   };
 
   const handleConfirmAllergies = async () => {
-    if (!user) {
-      setAllergyStatus("Not logged in");
-      setTimeout(() => setAllergyStatus(""), 2000);
-      return;
-    }
+    if (!user) return setAllergyStatus("Not logged in");
     try {
       await updateProfile({ email: user.email, allergies: allergyValue });
       await refreshMe();
       setAllergyStatus("Allergies updated!");
     } catch (e: any) {
       setAllergyStatus("Failed: " + e.message);
-    } finally {
-      setTimeout(() => setAllergyStatus(""), 2000);
     }
   };
 
-  // ----------------- UI -----------------
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+      {/* 🔙 Geri butonu */}
+      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <View style={styles.backIconWrapper}>
+          <Ionicons name="arrow-back" size={24} color="#2b8a7e" />
+        </View>
+      </TouchableOpacity>
+
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={handleBack}>
-            <Text style={styles.backButton}>⬅</Text>
-          </TouchableOpacity>
-
           <Text style={styles.headerText}>Profile Settings</Text>
           <Image source={require("../assets/logo.png")} style={styles.logo} />
         </View>
@@ -132,7 +116,9 @@ export default function SettingsScreen() {
         <TouchableOpacity style={styles.confirmButton} onPress={handleChangeUsername}>
           <Text style={styles.buttonText}>Confirm</Text>
         </TouchableOpacity>
-        {usernameStatus ? <Text style={styles.statusText}>{usernameStatus}</Text> : null}
+        {usernameStatus ? (
+          <Text style={styles.statusText}>{usernameStatus}</Text>
+        ) : null}
 
         {/* Password */}
         <Text style={styles.sectionTitle}>Change Password</Text>
@@ -155,7 +141,9 @@ export default function SettingsScreen() {
         <TouchableOpacity style={styles.confirmButton} onPress={handleChangePassword}>
           <Text style={styles.buttonText}>Confirm</Text>
         </TouchableOpacity>
-        {passwordStatus ? <Text style={styles.statusText}>{passwordStatus}</Text> : null}
+        {passwordStatus ? (
+          <Text style={styles.statusText}>{passwordStatus}</Text>
+        ) : null}
 
         {/* Allergies */}
         <Text style={styles.sectionTitle}>Allergies</Text>
@@ -179,7 +167,9 @@ export default function SettingsScreen() {
         <TouchableOpacity style={styles.confirmButton} onPress={handleConfirmAllergies}>
           <Text style={styles.buttonText}>Confirm</Text>
         </TouchableOpacity>
-        {allergyStatus ? <Text style={styles.statusText}>{allergyStatus}</Text> : null}
+        {allergyStatus ? (
+          <Text style={styles.statusText}>{allergyStatus}</Text>
+        ) : null}
 
         {/* Logout */}
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
@@ -196,10 +186,26 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#7BA7A1",
   },
+  backButton: {
+    position: "absolute",
+    top: 16,
+    left: 16,
+    zIndex: 20,
+  },
+  backIconWrapper: {
+    backgroundColor: "#fff",
+    borderRadius: 30,
+    padding: 8,
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 3,
+  },
   container: {
     flexGrow: 1,
     backgroundColor: "#7BA7A1",
     padding: 24,
+    paddingTop: 60, // geri butonu üstüne gelmesin diye
   },
   header: {
     flexDirection: "row",
@@ -207,7 +213,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 24,
   },
-  backButton: { fontSize: 24, color: "black" },
   headerText: { fontSize: 22, color: "black", fontWeight: "bold" },
   logo: { width: 60, height: 60, resizeMode: "contain" },
   sectionTitle: {

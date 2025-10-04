@@ -1,8 +1,9 @@
 // app/pollenrecommendations.tsx
-import { useLocalSearchParams } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context"; // ✅ eklendi
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 type RecPack = {
   title: string;
@@ -81,6 +82,7 @@ function pollenLevelKey(v: number): keyof typeof POLLEN_RECS {
 
 export default function PollenRecommendationsScreen() {
   const params = useLocalSearchParams();
+  const router = useRouter();
 
   const pollenNow = useMemo(() => {
     const raw = Array.isArray(params.pollen) ? params.pollen[0] : params.pollen;
@@ -92,8 +94,15 @@ export default function PollenRecommendationsScreen() {
   const pack = POLLEN_RECS[key];
 
   return (
-    <SafeAreaView style={styles.safeArea}> {/* ✅ SafeArea eklendi */}
+    <SafeAreaView style={styles.safeArea}>
       <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+        {/* 🔙 Geri butonu */}
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <View style={styles.backCircle}>
+            <Ionicons name="arrow-back" size={22} color="#2b8a7e" />
+          </View>
+        </TouchableOpacity>
+
         <Text style={styles.title}>Pollen Recommendations</Text>
 
         <View style={styles.headerCard}>
@@ -131,15 +140,33 @@ export default function PollenRecommendationsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#7DAAA5", // ✅ Safe area üst rengi
+    backgroundColor: "#7DAAA5",
   },
   container: { flex: 1, backgroundColor: "#7DAAA5" },
+  backButton: {
+    position: "absolute",
+    top: 16,
+    left: 16,
+    zIndex: 10,
+  },
+  backCircle: {
+    backgroundColor: "#fff",
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 3,
+  },
   title: {
     color: "#fff",
     fontWeight: "800",
     fontSize: 20,
     textAlign: "center",
-    marginTop: 12,
+    marginTop: 60,
     marginBottom: 8,
   },
   headerCard: {

@@ -547,9 +547,11 @@ app.get("/indices", async (req, res) => {
 
     const uv = aJ?.hourly?.uv_index?.[bestI] ?? 0;
     const pollen = aJ?.hourly?.grass_pollen?.[bestI] ?? 0;
-    const aqi = 0;
-
+    const aqi = aJ?.hourly?.european_aqi?.[bestI] ?? 0;
+    console.log("📦 Raw indices response:", { uv, aqi, pollen }); // 👈 EKLE
+    
     res.json({ uv, aqi, pollen });
+
   } catch (e: any) {
     console.error("GET /indices error:", e);
     res.status(500).json({ error: e.message || "internal error" });
@@ -568,7 +570,7 @@ async function fetchIndicesFor(lat: number, lon: number): Promise<{ uv: number; 
   const airUrl = qs(OM_AIR, {
     latitude: lat,
     longitude: lon,
-    hourly: "uv_index,uv_index_clear_sky,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen,us_aqi",
+    hourly: "uv_index,uv_index_clear_sky,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen,european_aqi",
     timezone: "Europe/Istanbul",
   });
 
@@ -598,11 +600,12 @@ async function fetchIndicesFor(lat: number, lon: number): Promise<{ uv: number; 
   const pollen = aJ?.hourly?.grass_pollen?.[bestI] ?? 0;
   const aqi = aJ?.hourly?.european_aqi?.[bestI] ?? 0;
 
+  console.log("🌍 European AQI:", aqi);
+
   return { uv, aqi, pollen };
 }
 
 
-// --------------------- DEBUG ENDPOINTS (dev) ---------------------
 app.post("/debug/check-password", async (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) return res.status(400).json({ error: "email and password required" });

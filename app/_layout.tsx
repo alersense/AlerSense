@@ -5,8 +5,8 @@ import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import "react-native-reanimated";
-import { SafeAreaProvider } from "react-native-safe-area-context"; // ✅ SafeAreaProvider eklendi
-import { AuthProvider } from "../hooks/useAuth"; // ✅ AuthProvider mevcut
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AuthProvider } from "../hooks/useAuth";
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -19,7 +19,7 @@ export default function RootLayout() {
   }
 
   return (
-    <SafeAreaProvider> {/* ✅ SafeAreaProvider eklendi */}
+    <SafeAreaProvider> 
       <AuthProvider>
         <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
           <Stack
