@@ -1,7 +1,15 @@
 // app/uvindexrecommendations.tsx
 import { useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 type RecPack = {
   title: string;
@@ -9,7 +17,10 @@ type RecPack = {
   bullets: string[];
 };
 
-const UV_RECS: Record<"low"|"moderate"|"high"|"veryHigh"|"extreme", RecPack> = {
+const UV_RECS: Record<
+  "low" | "moderate" | "high" | "veryHigh" | "extreme",
+  RecPack
+> = {
   low: {
     title: "Low",
     range: "0–2",
@@ -87,34 +98,58 @@ export default function UVIndexRecommendationsScreen() {
   const pack = UV_RECS[key];
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-      <Text style={styles.title}>UV Recommendations</Text>
+    <SafeAreaView
+      style={[
+        styles.safeArea,
+        { paddingTop: Platform.OS === "android" ? StatusBar.currentHeight : 0 },
+      ]}
+    >
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={{ paddingBottom: 40 }}
+      >
+        <Text style={styles.title}>UV Recommendations</Text>
 
-      <View style={styles.headerCard}>
-        <Text style={styles.headerLine}>
-          Current UV <Text style={styles.bold}>{uvNow.toFixed(1)}</Text> — <Text style={styles.bold}>{pack.title}</Text> ({pack.range})
+        {/* Header Info */}
+        <View style={styles.headerCard}>
+          <Text style={styles.headerLine}>
+            Current UV <Text style={styles.bold}>{uvNow.toFixed(1)}</Text> —{" "}
+            <Text style={styles.bold}>{pack.title}</Text> ({pack.range})
+          </Text>
+          <Text style={styles.subtle}>
+            Advice adapts automatically as UV changes.
+          </Text>
+        </View>
+
+        {/* Recommendations Card */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>
+            {pack.title} ({pack.range})
+          </Text>
+          {pack.bullets.map((b, i) => (
+            <View key={i} style={styles.bulletRow}>
+              <Text style={styles.bulletDot}>•</Text>
+              <Text style={styles.bulletText}>{b}</Text>
+            </View>
+          ))}
+        </View>
+
+        <Text style={styles.disclaimer}>
+          This content is educational and not medical advice.
         </Text>
-        <Text style={styles.subtle}>Advice adapts automatically as UV changes.</Text>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>{pack.title} ({pack.range})</Text>
-        {pack.bullets.map((b, i) => (
-          <View key={i} style={styles.bulletRow}>
-            <Text style={styles.bulletDot}>•</Text>
-            <Text style={styles.bulletText}>{b}</Text>
-          </View>
-        ))}
-      </View>
-
-      <Text style={styles.disclaimer}>This content is educational and not medical advice.</Text>
-    </ScrollView>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 /* ---------------- Styles ---------------- */
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#7DAAA5" },
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#7DAAA5",
+  },
+  scroll: { flex: 1, backgroundColor: "#7DAAA5" },
+  container: { flex: 1 },
   title: {
     color: "#fff",
     fontWeight: "800",
@@ -139,9 +174,23 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
   },
-  cardTitle: { fontWeight: "700", marginBottom: 10, color: "#2b2b2b", fontSize: 16 },
-  bulletRow: { flexDirection: "row", marginBottom: 8, alignItems: "flex-start" },
+  cardTitle: {
+    fontWeight: "700",
+    marginBottom: 10,
+    color: "#2b2b2b",
+    fontSize: 16,
+  },
+  bulletRow: {
+    flexDirection: "row",
+    marginBottom: 8,
+    alignItems: "flex-start",
+  },
   bulletDot: { width: 18, color: "#2b8a7e", fontSize: 16, lineHeight: 20 },
   bulletText: { flex: 1, color: "#333", lineHeight: 20 },
-  disclaimer: { color: "#eaf5f3", textAlign: "center", marginTop: 10, fontSize: 12 },
+  disclaimer: {
+    color: "#eaf5f3",
+    textAlign: "center",
+    marginTop: 10,
+    fontSize: 12,
+  },
 });

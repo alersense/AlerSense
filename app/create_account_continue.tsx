@@ -17,17 +17,16 @@ import {
   View,
 } from "react-native";
 import DropDownPicker from "react-native-dropdown-picker";
+import { SafeAreaView } from "react-native-safe-area-context"; // ✅ eklendi
 
 export default function CreateAccountContinue() {
   const router = useRouter();
 
-  // ⚠️ useLocalSearchParams güvenli okuma
   const raw = useLocalSearchParams();
   const name = Array.isArray(raw.name) ? raw.name[0] : (raw.name as string | undefined);
   const email = Array.isArray(raw.email) ? raw.email[0] : (raw.email as string | undefined);
   const password = Array.isArray(raw.password) ? raw.password[0] : (raw.password as string | undefined);
 
-  // Parametreler yoksa geri yönlendir (register'a dön)
   useEffect(() => {
     if (!name || !email || !password) {
       Alert.alert("Missing info", "Please fill account details first.");
@@ -68,13 +67,12 @@ export default function CreateAccountContinue() {
     { label: "Skin Rash", value: "skin_rash" },
   ]);
 
-  // ✅ double-submit koruması
   const [loading, setLoading] = useState(false);
 
   const handleContinue = async () => {
     if (loading) return;
     setLoading(true);
-  
+
     const numericAge = parseInt(age, 10);
     if (isNaN(numericAge) || numericAge < 1 || numericAge > 120) {
       setLoading(false);
@@ -86,19 +84,17 @@ export default function CreateAccountContinue() {
       Alert.alert("Weak password", "Password must be at least 8 characters.");
       return;
     }
-  
-    // 1) Geocode — hata olursa akışı kırma
+
     let coords: { lat: number; lon: number } | null = null;
     if (location?.trim()) {
       try {
         coords = await geocodeCity(location.trim());
         if (coords) setCoords(coords.lat, coords.lon);
       } catch {
-        coords = null; // geocode başarısız → koordinatsız devam
+        coords = null;
       }
     }
-  
-    // 2) Payload
+
     const payload: any = {
       name,
       email: String(email).trim().toLowerCase(),
@@ -111,35 +107,32 @@ export default function CreateAccountContinue() {
       payload.lat = coords.lat;
       payload.lon = coords.lon;
     }
-  
+
     try {
-      // 3) Profil güncelleme isteği
       const res = await fetch(`${API_URL}/user/update-profile`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-  
+
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || `HTTP ${res.status}`);
       }
-  
+
       Alert.alert("Account updated", `${name} (${email})`);
-  
-      // 4) Yönlendir
+
       router.replace({
         pathname: "/mainpagee",
         params: {
           name: name ?? "",
           lat: coords?.lat?.toString() ?? "",
           lon: coords?.lon?.toString() ?? "",
-          email: email ?? "", 
+          email: email ?? "",
         },
       });
     } catch (e: any) {
       const msg = String(e?.message || e);
-  
       if (msg.includes("409")) {
         Alert.alert("Email in use", "This email is already registered.");
       } else if (msg.includes("Network")) {
@@ -151,82 +144,105 @@ export default function CreateAccountContinue() {
       setLoading(false);
     }
   };
-  
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.logoContainer}>
-          <Image source={require("../assets/logo.png")} style={styles.logo} resizeMode="contain" />
-          <Text style={styles.logoText}>AlerSense</Text>
-        </View>
+    <SafeAreaView style={styles.safeArea}> {/* ✅ SafeAreaView eklendi */}
+      <KeyboardAvoidingView
+        style={styles.keyboardView}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Logo */}
+          <View style={styles.logoContainer}>
+            <Image source={require("../assets/logo.png")} style={styles.logo} resizeMode="contain" />
+            <Text style={styles.logoText}>AlerSense</Text>
+          </View>
 
-        <TextInput
-          style={styles.input}
-          placeholder="Location (optional)"
-          placeholderTextColor="#888"
-          value={location}
-          onChangeText={setLocation}
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Age"
-          placeholderTextColor="#888"
-          value={age}
-          onChangeText={(text) => setAge(text.replace(/[^0-9]/g, ""))}
-          keyboardType="numeric"
-          maxLength={3}
-        />
-
-        <View style={{ zIndex: 3000, width: "100%", marginBottom: 12 }}>
-          <Text style={styles.label}>I am allergic to ...</Text>
-          <DropDownPicker
-            open={allergyOpen}
-            value={allergyValue}
-            items={allergyItems}
-            setOpen={setAllergyOpen}
-            setValue={setAllergyValue}
-            setItems={setAllergyItems}
-            placeholder="Pick options"
-            style={styles.dropdown}
-            dropDownContainerStyle={styles.dropdownContainer}
-            multiple
-            mode="BADGE"
-            listMode="SCROLLVIEW"
+          {/* Inputs */}
+          <TextInput
+            style={styles.input}
+            placeholder="Location (optional)"
+            placeholderTextColor="#888"
+            value={location}
+            onChangeText={setLocation}
           />
-        </View>
 
-        <View style={{ zIndex: 2000, width: "100%", marginBottom: 12 }}>
-          <Text style={styles.label}>I have...</Text>
-          <DropDownPicker
-            open={conditionOpen}
-            value={conditionValue}
-            items={conditionItems}
-            setOpen={setConditionOpen}
-            setValue={setConditionValue}
-            setItems={setConditionItems}
-            placeholder="Pick options"
-            style={styles.dropdown}
-            dropDownContainerStyle={styles.dropdownContainer}
-            multiple
-            mode="BADGE"
-            listMode="SCROLLVIEW"
+          <TextInput
+            style={styles.input}
+            placeholder="Age"
+            placeholderTextColor="#888"
+            value={age}
+            onChangeText={(text) => setAge(text.replace(/[^0-9]/g, ""))}
+            keyboardType="numeric"
+            maxLength={3}
           />
-        </View>
 
-        <TouchableOpacity style={styles.continueButton} onPress={handleContinue} disabled={loading}>
-          <Text style={styles.continueButtonText}>{loading ? "Please wait..." : "Continue"}</Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+          <View style={{ zIndex: 3000, width: "100%", marginBottom: 12 }}>
+            <Text style={styles.label}>I am allergic to ...</Text>
+            <DropDownPicker
+              open={allergyOpen}
+              value={allergyValue}
+              items={allergyItems}
+              setOpen={setAllergyOpen}
+              setValue={setAllergyValue}
+              setItems={setAllergyItems}
+              placeholder="Pick options"
+              style={styles.dropdown}
+              dropDownContainerStyle={styles.dropdownContainer}
+              multiple
+              mode="BADGE"
+              listMode="SCROLLVIEW"
+            />
+          </View>
+
+          <View style={{ zIndex: 2000, width: "100%", marginBottom: 12 }}>
+            <Text style={styles.label}>I have...</Text>
+            <DropDownPicker
+              open={conditionOpen}
+              value={conditionValue}
+              items={conditionItems}
+              setOpen={setConditionOpen}
+              setValue={setConditionValue}
+              setItems={setConditionItems}
+              placeholder="Pick options"
+              style={styles.dropdown}
+              dropDownContainerStyle={styles.dropdownContainer}
+              multiple
+              mode="BADGE"
+              listMode="SCROLLVIEW"
+            />
+          </View>
+
+          <TouchableOpacity
+            style={[styles.continueButton, loading && { opacity: 0.6 }]}
+            onPress={handleContinue}
+            disabled={loading}
+          >
+            <Text style={styles.continueButtonText}>
+              {loading ? "Please wait..." : "Continue"}
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
+/* ---------------- Styles ---------------- */
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
-    backgroundColor: "#7daaa5",
+    backgroundColor: "#7DAAA5",
+  },
+  keyboardView: {
+    flex: 1,
+  },
+  container: {
+    flexGrow: 1,
+    backgroundColor: "#7DAAA5",
     padding: 20,
     justifyContent: "center",
   },
@@ -251,7 +267,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: "center",
     marginTop: 20,
-    opacity: 1,
   },
   continueButtonText: { color: "white", fontSize: 16, fontWeight: "bold" },
 });

@@ -8,6 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context"; // ✅ eklendi
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 
 /* ───────────────────── Types ───────────────────── */
@@ -18,7 +19,6 @@ const DAY_KEYS: DayKey[] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
-// deterministik küçük gürültü için seed’li RNG
 function mulberry32(seed: number) {
   let t = seed >>> 0;
   return function () {
@@ -34,40 +34,29 @@ const gaussian = (x: number, mu: number, sigma: number) => {
   return Math.exp(-0.5 * z * z);
 };
 
-/* ───────────────────── AQI simülatörü (25 nokta: 0..24h) ─────────────────────
-   - gece düşük baseline (15–45),
-   - sabah "commute" bombesi (~8–10),
-   - öğleden sonra ozon/PM tepe (~14–16),
-   - akşam rüzgar/temizlenme etkisiyle düşüş,
-   - rastgele küçük gürültü.
--------------------------------------------------------------------- */
+/* ───────────────────── AQI simulator ───────────────────── */
 function simulateAQIDay(params: {
   seed: number;
-  morningCenter: number; // ~9
-  afternoonCenter: number; // ~15
-  morningAmp: number; // 0..120
-  afternoonAmp: number; // 20..180
-  baseline: number; // 10..60
+  morningCenter: number;
+  afternoonCenter: number;
+  morningAmp: number;
+  afternoonAmp: number;
+  baseline: number;
 }) {
   const { seed: sd, morningCenter, afternoonCenter, morningAmp, afternoonAmp, baseline } = params;
   const rand = mulberry32(sd);
-
   const arr: number[] = [];
-  for (let h = 0; h <= 24; h++) {
-    // genişlikler (sigma) günün yapısına göre
-    const sigmaM = 1.8 + (rand() * 0.6); // sabah
-    const sigmaA = 2.6 + (rand() * 0.9); // öğleden sonra
 
-    // temel desen: baseline + iki tepe
+  for (let h = 0; h <= 24; h++) {
+    const sigmaM = 1.8 + rand() * 0.6;
+    const sigmaA = 2.6 + rand() * 0.9;
+
     let v =
       baseline +
       morningAmp * gaussian(h, morningCenter, sigmaM) +
       afternoonAmp * gaussian(h, afternoonCenter, sigmaA);
 
-    // akşam rüzgar/temizlenme: 17:00'den sonra yumuşak düşüş (0..−40 arası)
     if (h > 17) v -= (h - 17) * (8 + rand() * 4);
-
-    // küçük gürültü
     v += (rand() - 0.5) * 6;
 
     arr.push(clamp(v, 0, 500));
@@ -75,16 +64,15 @@ function simulateAQIDay(params: {
   return arr;
 }
 
-/* ───────────────────── Haftalık demo veri (API gelene kadar) ───────────────────── */
 function makeWeeklyAQI(): Record<DayKey, number[]> {
   const out: Record<DayKey, number[]> = {} as any;
   DAY_KEYS.forEach((d, idx) => {
     const r = mulberry32(777 + idx);
-    const baseline = 18 + r() * 30;                 // 18..48
-    const morningAmp = 20 + r() * 90;               // 20..110
-    const afternoonAmp = 60 + r() * 140;            // 60..200
-    const morningCenter = 8.5 + (r() - 0.5) * 1.0;  // 8.0..9.0
-    const afternoonCenter = 15 + (r() - 0.5) * 1.2; // 14.4..15.6
+    const baseline = 18 + r() * 30;
+    const morningAmp = 20 + r() * 90;
+    const afternoonAmp = 60 + r() * 140;
+    const morningCenter = 8.5 + (r() - 0.5) * 1.0;
+    const afternoonCenter = 15 + (r() - 0.5) * 1.2;
 
     out[d] = simulateAQIDay({
       seed: 9300 + idx,
@@ -102,10 +90,9 @@ const weeklyAQI = makeWeeklyAQI();
 
 /* ───────────────────── Chart helpers ───────────────────── */
 const Y_MAX = 500;
-const TICKS_Y = [0, 50, 100, 150, 200, 300, 400, 500]; // EPA kırılımları
+const TICKS_Y = [0, 50, 100, 150, 200, 300, 400, 500];
 const TICKS_X = [0, 6, 12, 18, 24];
 
-// renkli seviye bantları (hafif opak arka plan)
 const AQI_BANDS = [
   { from: 0, to: 50, label: "Good", color: "#66BB6A" },
   { from: 50, to: 100, label: "Moderate", color: "#FFEE58" },
@@ -124,13 +111,11 @@ const levelFor = (v: number) => {
   return AQI_BANDS[5];
 };
 
-type ChartProps = { data: number[]; width: number; height?: number };
-
-function AQILineChart({ data, width, height = 240 }: ChartProps) {
+/* ───────────────────── Chart Component ───────────────────── */
+function AQILineChart({ data, width, height = 240 }: { data: number[]; width: number; height?: number }) {
   const PAD_L = 44, PAD_B = 22, PAD_T = 10, PAD_R = 10;
   const w = width - PAD_L - PAD_R;
   const h = height - PAD_T - PAD_B;
-
   const x = (hour: number) => PAD_L + (hour / 24) * w;
   const y = (val: number) => PAD_T + (1 - val / Y_MAX) * h;
 
@@ -139,7 +124,6 @@ function AQILineChart({ data, width, height = 240 }: ChartProps) {
     [data, width, height]
   );
 
-  // tepe noktası
   const { peakHour, peakVal } = useMemo(() => {
     let ph = 0, pv = -1;
     data.forEach((v, i) => { if (v > pv) { pv = v; ph = i; } });
@@ -150,7 +134,6 @@ function AQILineChart({ data, width, height = 240 }: ChartProps) {
     <Svg width={width} height={height}>
       <Rect x={0} y={0} width={width} height={height} fill="#fff" rx={12} />
 
-      {/* seviye bantları */}
       {AQI_BANDS.map((b, i) => {
         const y1 = y(b.to), y2 = y(b.from);
         return (
@@ -166,7 +149,7 @@ function AQILineChart({ data, width, height = 240 }: ChartProps) {
         );
       })}
 
-      {/* Y grid + etiketler */}
+      {/* Y-axis */}
       <G>
         {TICKS_Y.map((t) => (
           <G key={`hy-${t}`}>
@@ -180,7 +163,7 @@ function AQILineChart({ data, width, height = 240 }: ChartProps) {
         ))}
       </G>
 
-      {/* X grid + saatler */}
+      {/* X-axis */}
       <G>
         {TICKS_X.map((t) => (
           <G key={`vx-${t}`}>
@@ -192,10 +175,10 @@ function AQILineChart({ data, width, height = 240 }: ChartProps) {
         ))}
       </G>
 
-      {/* çizgi */}
+      {/* Main AQI line */}
       <Path d={path} fill="none" stroke="#2b8a7e" strokeWidth={2.5} />
 
-      {/* tepe etiketi */}
+      {/* Peak marker */}
       <G>
         <Line x1={x(peakHour)} y1={y(0)} x2={x(peakHour)} y2={y(peakVal)} stroke="#c2e7e2" strokeDasharray="4 4" />
         <Circle cx={x(peakHour)} cy={y(peakVal)} r={4} fill="#2b8a7e" />
@@ -215,13 +198,10 @@ export default function AirQualityDetailsScreen() {
 
   const summary = useMemo(() => {
     const arr = weeklyAQI[selected];
-
-    // current, peak
     const now = Math.round(arr[new Date().getHours()] ?? 0);
     let maxV = -1, maxH = 0;
     arr.forEach((v, i) => { if (v > maxV) { maxV = v; maxH = i; } });
 
-    // “daytime” ortalaması: ilk >10’dan tekrar ≤10’a indiği ilk saate kadar
     const EPS = 10;
     let start = arr.findIndex((v) => v > EPS);
     if (start === -1) start = 0;
@@ -232,11 +212,9 @@ export default function AirQualityDetailsScreen() {
     const slice = arr.slice(start, end + 1);
     const avg = slice.length ? slice.reduce((s, v) => s + v, 0) / slice.length : 0;
 
-    // USG+ (≥101) en uzun seri
     let maxStreak = 0, cur = 0;
     arr.forEach((v) => { cur = v >= 101 ? cur + 1 : 0; maxStreak = Math.max(maxStreak, cur); });
 
-    // “cleaner” pencereler: Good (≤50)
     let morningGoodEnd = -1;
     for (let i = 0; i <= 11; i++) if (arr[i] <= 50) morningGoodEnd = i;
     let eveningGoodStart = -1;
@@ -255,40 +233,46 @@ export default function AirQualityDetailsScreen() {
   }, [selected]);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-      <Text style={styles.title}>Air Quality Details</Text>
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+        <Text style={styles.title}>Air Quality Details</Text>
 
-      {/* gün seçici */}
-      <View style={styles.weekRow}>
-        {DAY_KEYS.map((d) => {
-          const active = selected === d;
-          return (
-            <TouchableOpacity key={d} onPress={() => setSelected(d)} style={[styles.dayChip, active && styles.dayChipActive]}>
-              <Text style={[styles.dayChipText, active && styles.dayChipTextActive]}>{d}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+        {/* Day selector */}
+        <View style={styles.weekRow}>
+          {DAY_KEYS.map((d) => {
+            const active = selected === d;
+            return (
+              <TouchableOpacity key={d} onPress={() => setSelected(d)} style={[styles.dayChip, active && styles.dayChipActive]}>
+                <Text style={[styles.dayChipText, active && styles.dayChipTextActive]}>{d}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-      {/* grafik */}
-      <View style={styles.chartCard}>
-        <AQILineChart data={weeklyAQI[selected]} width={width - 32} />
-      </View>
+        {/* Chart */}
+        <View style={styles.chartCard}>
+          <AQILineChart data={weeklyAQI[selected]} width={width - 32} />
+        </View>
 
-      {/* özet */}
-      <View style={styles.detailsCard}>
-        <Text style={styles.blockTitle}>Today’s Overview</Text>
-        {summary.map((s, i) => (
-          <Text key={i} style={styles.p}>{s}</Text>
-        ))}
-        <Text style={styles.foot}>Source: demo generator • Axis: X=hours (00→24), Y=AQI (0–500)</Text>
-      </View>
-    </ScrollView>
+        {/* Details */}
+        <View style={styles.detailsCard}>
+          <Text style={styles.blockTitle}>Today’s Overview</Text>
+          {summary.map((s, i) => (
+            <Text key={i} style={styles.p}>{s}</Text>
+          ))}
+          <Text style={styles.foot}>Source: demo generator • Axis: X=hours (00→24), Y=AQI (0–500)</Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
-} 
+}
 
 /* ───────────────────── Styles ───────────────────── */
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#7DAAA5", // ✅ SafeAreaView rengi
+  },
   container: { flex: 1, backgroundColor: "#7DAAA5" },
   title: { color: "#fff", fontWeight: "800", fontSize: 20, textAlign: "center", marginTop: 12, marginBottom: 8 },
   weekRow: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 16, marginBottom: 10 },

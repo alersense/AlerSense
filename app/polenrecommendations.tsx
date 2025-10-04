@@ -2,6 +2,7 @@
 import { useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context"; // ✅ eklendi
 
 type RecPack = {
   title: string;
@@ -9,7 +10,10 @@ type RecPack = {
   bullets: string[];
 };
 
-const POLLEN_RECS: Record<"none" | "low" | "moderate" | "high" | "veryHigh", RecPack> = {
+const POLLEN_RECS: Record<
+  "none" | "low" | "moderate" | "high" | "veryHigh",
+  RecPack
+> = {
   none: {
     title: "None / Very Low",
     range: "0",
@@ -77,46 +81,58 @@ function pollenLevelKey(v: number): keyof typeof POLLEN_RECS {
 
 export default function PollenRecommendationsScreen() {
   const params = useLocalSearchParams();
+
   const pollenNow = useMemo(() => {
-  const raw = Array.isArray(params.pollen) ? params.pollen[0] : params.pollen;
-  const num = raw ? Number(raw) : NaN;
-  return num;
-}, [params.pollen]);
+    const raw = Array.isArray(params.pollen) ? params.pollen[0] : params.pollen;
+    const num = parseFloat(String(raw ?? ""));
+    return Number.isFinite(num) ? num : 0; // default 0
+  }, [params.pollen]);
 
   const key = pollenLevelKey(pollenNow);
   const pack = POLLEN_RECS[key];
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-      <Text style={styles.title}>Pollen Recommendations</Text>
+    <SafeAreaView style={styles.safeArea}> {/* ✅ SafeArea eklendi */}
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+        <Text style={styles.title}>Pollen Recommendations</Text>
 
-      <View style={styles.headerCard}>
-        <Text style={styles.headerLine}>
-          Current Pollen <Text style={styles.bold}>{pollenNow.toFixed(1)}/5</Text> —{" "}
-          <Text style={styles.bold}>{pack.title}</Text> ({pack.range})
+        <View style={styles.headerCard}>
+          <Text style={styles.headerLine}>
+            Current Pollen{" "}
+            <Text style={styles.bold}>{pollenNow.toFixed(1)}/5</Text> —{" "}
+            <Text style={styles.bold}>{pack.title}</Text> ({pack.range})
+          </Text>
+          <Text style={styles.subtle}>
+            Advice adapts automatically as pollen levels change.
+          </Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>
+            {pack.title} ({pack.range})
+          </Text>
+          {pack.bullets.map((b, i) => (
+            <View key={i} style={styles.bulletRow}>
+              <Text style={styles.bulletDot}>•</Text>
+              <Text style={styles.bulletText}>{b}</Text>
+            </View>
+          ))}
+        </View>
+
+        <Text style={styles.disclaimer}>
+          This content is educational and not medical advice.
         </Text>
-        <Text style={styles.subtle}>Advice adapts automatically as pollen levels change.</Text>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>
-          {pack.title} ({pack.range})
-        </Text>
-        {pack.bullets.map((b, i) => (
-          <View key={i} style={styles.bulletRow}>
-            <Text style={styles.bulletDot}>•</Text>
-            <Text style={styles.bulletText}>{b}</Text>
-          </View>
-        ))}
-      </View>
-
-      <Text style={styles.disclaimer}>This content is educational and not medical advice.</Text>
-    </ScrollView>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 /* ---------------- Styles ---------------- */
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#7DAAA5", // ✅ Safe area üst rengi
+  },
   container: { flex: 1, backgroundColor: "#7DAAA5" },
   title: {
     color: "#fff",
@@ -142,9 +158,19 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
   },
-  cardTitle: { fontWeight: "700", marginBottom: 10, color: "#2b2b2b", fontSize: 16 },
+  cardTitle: {
+    fontWeight: "700",
+    marginBottom: 10,
+    color: "#2b2b2b",
+    fontSize: 16,
+  },
   bulletRow: { flexDirection: "row", marginBottom: 8, alignItems: "flex-start" },
   bulletDot: { width: 18, color: "#2b8a7e", fontSize: 16, lineHeight: 20 },
   bulletText: { flex: 1, color: "#333", lineHeight: 20 },
-  disclaimer: { color: "#eaf5f3", textAlign: "center", marginTop: 10, fontSize: 12 },
+  disclaimer: {
+    color: "#eaf5f3",
+    textAlign: "center",
+    marginTop: 10,
+    fontSize: 12,
+  },
 });

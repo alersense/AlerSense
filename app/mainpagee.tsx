@@ -1,25 +1,24 @@
-// frontend/mainpagee.tsx
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context"; // ✅ eklendi
 import { PollenIndexBar, UVIndexBar } from "../components/Indicators";
 import RoundMeter from "../components/RoundMeter";
-import { API_URL } from "../services/client"; // kendi yoluna göre düzelt
+import { API_URL } from "../services/client";
 
 type IndicesResp = {
-  uv: number;      // 0..11+
-  aqi: number;     // 0..500
-  pollen: number;  // 0..5
+  uv: number;
+  aqi: number;
+  pollen: number;
 };
 
 export default function HomeScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ name?: string; lat?: string; lon?: string; email?: string }>();
 
-  // route paramlarından gelen değerleri parse et
   const userName = params?.name || "User";
-  const userEmail = params?.email; // 👈 parametre yoksa fallback
+  const userEmail = params?.email;
 
   const { lat, lon } = useMemo(() => {
     const latNum = params?.lat ? Number(params.lat) : NaN;
@@ -69,76 +68,67 @@ export default function HomeScreen() {
   const showSkeleton = loading || uv === null || aqi === null || pollen === null;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 60 }}>
-      <Text style={styles.welcomeText}>Welcome back, {userName}!</Text>
+    <SafeAreaView style={styles.safeArea}>  {/* ✅ tüm sayfa buraya sarıldı */}
+      <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
+        {/* Geri Butonu */}
+        
 
-      {/* UV */}
-      <IndexCard
-        title="UV Index"
-        onRecommendationsPress={() =>
-          router.push({
-            pathname: "/uvindexrecommendations",
-            params: { uv: uv?.toString() },
-          })
-        }
-        onDetailsPress={() => router.push("/uvindexdetails")}
-      >
-        {showSkeleton ? <Loader /> : <UVIndexBar value={uv!} />}
-      </IndexCard>
+        <Text style={styles.welcomeText}>Welcome back, {userName}!</Text>
 
-      {/* Air Quality */}
-      <IndexCard
-        title="Air Quality Index"
-        onRecommendationsPress={() =>
-          router.push({
-            pathname: "/airqualityrecommendations",
-            params: { aqi: aqi?.toString() },
-          })
-        }
-        onDetailsPress={() => router.push("/airqualitydetails")}
-      >
-        {showSkeleton ? <Loader /> : <RoundMeter value={aqi!} />}
-      </IndexCard>
+        {/* UV Index */}
+        <IndexCard
+          title="UV Index"
+          onRecommendationsPress={() =>
+            router.push({ pathname: "/uvindexrecommendations", params: { uv: uv?.toString() } })
+          }
+          onDetailsPress={() => router.push("/uvindexdetails")}
+        >
+          {loading || uv === null ? <Loader /> : <UVIndexBar value={uv!} />}
+        </IndexCard>
 
-      {/* Pollen */}
-      <IndexCard
-        title="Pollen Index"
-        onRecommendationsPress={() => {
-          router.push({
-            pathname: "/polenrecommendations",
-            params: { pollen: pollen?.toString() },
-          });
-        }}
-        onDetailsPress={() => router.push("/polendetails")}
-      >
-        {showSkeleton ? <Loader /> : <PollenIndexBar value={pollen!} />}
-      </IndexCard> 
+        {/* Air Quality */}
+        <IndexCard
+          title="Air Quality Index"
+          onRecommendationsPress={() =>
+            router.push({ pathname: "/airqualityrecommendations", params: { aqi: aqi?.toString() } })
+          }
+          onDetailsPress={() => router.push("/airqualitydetails")}
+        >
+          {showSkeleton ? <Loader /> : <RoundMeter value={aqi!} />}
+        </IndexCard>
 
-      {/* Daily Reports */}
-      <TouchableOpacity style={styles.dailyReportButton} onPress={() => router.push("/dailyreports")}>
-        <Text style={styles.dailyReportText}>See the daily report</Text>
-      </TouchableOpacity>
+        {/* Pollen */}
+        <IndexCard
+          title="Pollen Index"
+          onRecommendationsPress={() => {
+            router.push({ pathname: "/polenrecommendations", params: { pollen: pollen?.toString() } });
+          }}
+          onDetailsPress={() => router.push("/polendetails")}
+        >
+          {showSkeleton ? <Loader /> : <PollenIndexBar value={pollen!} />}
+        </IndexCard>
 
-      {/* Allergy Chatbot */}
-      <TouchableOpacity
-        style={[styles.dailyReportButton, { backgroundColor: "#6C9A8B", marginTop: 10 }]}
-        onPress={() =>
-          router.push({
-            pathname: "/mainscreen",
-            params: { email: userEmail }, // ✅ artık tanımlı
-          })
-        }
-      >
-        <Text style={styles.dailyReportText}>Go to Allergy Chatbot</Text>
-      </TouchableOpacity>
-
-      {/* Bottom bar */}
-      <View style={styles.bottomBar}>
-        <TouchableOpacity onPress={() => router.push("/settingnewmake")}>
-          <Ionicons name="person-circle" size={46} color="white" />
+        {/* Daily Reports */}
+        <TouchableOpacity style={styles.dailyReportButton} onPress={() => router.push("/dailyreports")}>
+          <Text style={styles.dailyReportText}>See the daily report</Text>
         </TouchableOpacity>
-      </View>
-    </ScrollView>
+
+        {/* Allergy Chatbot */}
+        <TouchableOpacity
+          style={[styles.dailyReportButton, { backgroundColor: "#6C9A8B", marginTop: 10 }]}
+          onPress={() => router.push({ pathname: "/mainscreen", params: { email: userEmail } })}
+        >
+          <Text style={styles.dailyReportText}>Go to Allergy Chatbot</Text>
+        </TouchableOpacity>
+
+        {/* Bottom bar */}
+        <View style={styles.bottomBar}>
+          <TouchableOpacity onPress={() => router.push("/settingnewmake")}>
+            <Ionicons name="person-circle" size={46} color="white" />
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -164,7 +154,6 @@ function IndexCard({ title, children, onRecommendationsPress, onDetailsPress }: 
     <View style={styles.card}>
       <Text style={styles.cardTitle}>{title}</Text>
       <View style={{ marginBottom: 12 }}>{children}</View>
-
       <View style={styles.buttonRow}>
         <TouchableOpacity style={styles.subButton} onPress={onRecommendationsPress}>
           <Text style={styles.subButtonText}>Recommendations</Text>
@@ -179,11 +168,15 @@ function IndexCard({ title, children, onRecommendationsPress, onDetailsPress }: 
 
 /* ----------------- Styles ----------------- */
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#7DAAA5", // ✅ arka plan SafeArea'ya da uygulandı
+  },
   container: {
     flex: 1,
-    backgroundColor: "#7DAAA5",
     paddingHorizontal: 16,
   },
+  
   welcomeText: {
     fontSize: 22,
     color: "white",

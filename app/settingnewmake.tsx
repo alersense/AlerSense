@@ -10,21 +10,20 @@ import {
   View,
 } from "react-native";
 import DropDownPicker from "react-native-dropdown-picker";
+import { SafeAreaView } from "react-native-safe-area-context"; // ✅ EKLENDİ
 import { useAuth } from "../hooks/useAuth";
 import { updatePassword, updateProfile } from "../services/user";
-
 
 export default function SettingsScreen() {
   const router = useRouter();
   const { user, refreshMe, signOut } = useAuth();
+
   const [newUsername, setNewUsername] = useState("");
   const [usernameStatus, setUsernameStatus] = useState("");
-
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [passwordStatus, setPasswordStatus] = useState("");
 
-  // ----------------- Allergies -----------------
   const [allergyOpen, setAllergyOpen] = useState(false);
   const [allergyValue, setAllergyValue] = useState<string[]>([]);
   const [allergyItems, setAllergyItems] = useState([
@@ -41,24 +40,17 @@ export default function SettingsScreen() {
   ]);
   const [allergyStatus, setAllergyStatus] = useState("");
 
-  // Navigation
+  // ----------------- Navigation -----------------
   const handleBack = () => router.back();
   const handleLogout = async () => {
-    await signOut();               
-    router.replace("/create_account");   
+    await signOut();
+    router.replace("/create_account");
   };
 
-  // ----------------- HANDLERS -----------------
+  // ----------------- Handlers -----------------
   const handleChangeUsername = async () => {
-    if (!newUsername) {
-      setUsernameStatus("Please enter a new username");
-      return;
-    }
-    if (!user) {
-      setUsernameStatus("Not logged in");
-      return;
-    }
-  
+    if (!newUsername) return setUsernameStatus("Please enter a new username");
+    if (!user) return setUsernameStatus("Not logged in");
     try {
       await updateProfile({ email: user.email, name: newUsername });
       await refreshMe();
@@ -67,8 +59,6 @@ export default function SettingsScreen() {
       setUsernameStatus("Failed: " + e.message);
     }
   };
-  
-  
 
   const handleChangePassword = async () => {
     if (!oldPassword || !newPassword) {
@@ -86,7 +76,7 @@ export default function SettingsScreen() {
       setTimeout(() => setPasswordStatus(""), 2000);
       return;
     }
-  
+
     try {
       await updatePassword(user.email, oldPassword, newPassword);
       setPasswordStatus("Password changed!");
@@ -98,15 +88,13 @@ export default function SettingsScreen() {
       setTimeout(() => setPasswordStatus(""), 2000);
     }
   };
-  
-  
+
   const handleConfirmAllergies = async () => {
     if (!user) {
       setAllergyStatus("Not logged in");
       setTimeout(() => setAllergyStatus(""), 2000);
       return;
     }
-  
     try {
       await updateProfile({ email: user.email, allergies: allergyValue });
       await refreshMe();
@@ -117,105 +105,101 @@ export default function SettingsScreen() {
       setTimeout(() => setAllergyStatus(""), 2000);
     }
   };
-  
 
   // ----------------- UI -----------------
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack}>
-          <Text style={styles.backButton}>⬅</Text>
-        </TouchableOpacity>
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity onPress={handleBack}>
+            <Text style={styles.backButton}>⬅</Text>
+          </TouchableOpacity>
 
-        <Text style={styles.headerText}>Profile Settings</Text>
+          <Text style={styles.headerText}>Profile Settings</Text>
+          <Image source={require("../assets/logo.png")} style={styles.logo} />
+        </View>
 
-        {/* Logo */}
-        <Image source={require("../assets/logo.png")} style={styles.logo} />
-      </View>
-
-      {/* Username */}
-      <Text style={styles.sectionTitle}>Change Username</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="New Username"
-        placeholderTextColor="#555"
-        value={newUsername}
-        onChangeText={setNewUsername}
-      />
-      <View style={styles.buttonRow}>
+        {/* Username */}
+        <Text style={styles.sectionTitle}>Change Username</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="New Username"
+          placeholderTextColor="#555"
+          value={newUsername}
+          onChangeText={setNewUsername}
+        />
         <TouchableOpacity style={styles.confirmButton} onPress={handleChangeUsername}>
           <Text style={styles.buttonText}>Confirm</Text>
         </TouchableOpacity>
         {usernameStatus ? <Text style={styles.statusText}>{usernameStatus}</Text> : null}
-      </View>
 
-      {/* Password */}
-      <Text style={styles.sectionTitle}>Change Password</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Old Password"
-        secureTextEntry
-        placeholderTextColor="#555"
-        value={oldPassword}
-        onChangeText={setOldPassword}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="New Password"
-        secureTextEntry
-        placeholderTextColor="#555"
-        value={newPassword}
-        onChangeText={setNewPassword}
-      />
-      <View style={styles.buttonRow}>
+        {/* Password */}
+        <Text style={styles.sectionTitle}>Change Password</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Old Password"
+          secureTextEntry
+          placeholderTextColor="#555"
+          value={oldPassword}
+          onChangeText={setOldPassword}
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="New Password"
+          secureTextEntry
+          placeholderTextColor="#555"
+          value={newPassword}
+          onChangeText={setNewPassword}
+        />
         <TouchableOpacity style={styles.confirmButton} onPress={handleChangePassword}>
           <Text style={styles.buttonText}>Confirm</Text>
         </TouchableOpacity>
         {passwordStatus ? <Text style={styles.statusText}>{passwordStatus}</Text> : null}
-      </View>
 
-      {/* Allergies */}
-      <Text style={styles.sectionTitle}>Allergies</Text>
-      <View style={{ zIndex: 3000, width: "100%", marginBottom: 16 }}>
-        <DropDownPicker
-          open={allergyOpen}
-          value={allergyValue}
-          items={allergyItems}
-          setOpen={setAllergyOpen}
-          setValue={setAllergyValue}
-          setItems={setAllergyItems}
-          placeholder="Select allergies"
-          multiple
-          mode="BADGE"
-          listMode="SCROLLVIEW"
-          style={styles.dropdown}
-          dropDownContainerStyle={styles.dropdownContainer}
-          textStyle={{ fontSize: 16 }}
-        />
-      </View>
-      {allergyStatus ? <Text style={styles.statusText}>{allergyStatus}</Text> : null}
-      <View style={styles.buttonRow}>
+        {/* Allergies */}
+        <Text style={styles.sectionTitle}>Allergies</Text>
+        <View style={{ zIndex: 3000, width: "100%", marginBottom: 16 }}>
+          <DropDownPicker
+            open={allergyOpen}
+            value={allergyValue}
+            items={allergyItems}
+            setOpen={setAllergyOpen}
+            setValue={setAllergyValue}
+            setItems={setAllergyItems}
+            placeholder="Select allergies"
+            multiple
+            mode="BADGE"
+            listMode="SCROLLVIEW"
+            style={styles.dropdown}
+            dropDownContainerStyle={styles.dropdownContainer}
+            textStyle={{ fontSize: 16 }}
+          />
+        </View>
         <TouchableOpacity style={styles.confirmButton} onPress={handleConfirmAllergies}>
           <Text style={styles.buttonText}>Confirm</Text>
         </TouchableOpacity>
-      </View>
+        {allergyStatus ? <Text style={styles.statusText}>{allergyStatus}</Text> : null}
 
-      {/* Logout */}
-      <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-        <Text style={styles.buttonText}>Log out</Text>
-      </TouchableOpacity>
-
-    </ScrollView>
+        {/* Logout */}
+        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+          <Text style={styles.buttonText}>Log out</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
+/* ---------------- Styles ---------------- */
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
+    flex: 1,
     backgroundColor: "#7BA7A1",
+  },
+  container: {
     flexGrow: 1,
+    backgroundColor: "#7BA7A1",
     padding: 24,
-    paddingTop: 50,
   },
   header: {
     flexDirection: "row",
@@ -226,21 +210,31 @@ const styles = StyleSheet.create({
   backButton: { fontSize: 24, color: "black" },
   headerText: { fontSize: 22, color: "black", fontWeight: "bold" },
   logo: { width: 60, height: 60, resizeMode: "contain" },
-  sectionTitle: { color: "black", fontWeight: "bold", fontSize: 18, marginTop: 24, marginBottom: 12 },
-  input: { backgroundColor: "white", borderRadius: 10, padding: 14, marginVertical: 8, fontSize: 16 },
+  sectionTitle: {
+    color: "black",
+    fontWeight: "bold",
+    fontSize: 18,
+    marginTop: 24,
+    marginBottom: 12,
+  },
+  input: {
+    backgroundColor: "white",
+    borderRadius: 10,
+    padding: 14,
+    marginVertical: 8,
+    fontSize: 16,
+  },
   confirmButton: {
     backgroundColor: "#4B8E89",
     paddingVertical: 12,
-    paddingHorizontal: 20,
     borderRadius: 8,
     alignItems: "center",
-    marginRight: 10,
+    marginTop: 6,
   },
   buttonText: { color: "white", fontWeight: "bold", fontSize: 16 },
-  buttonRow: { flexDirection: "row", alignItems: "center", marginTop: 12 },
   dropdown: { width: "100%", borderColor: "#ccc", borderRadius: 10, height: 50 },
   dropdownContainer: { borderColor: "#ccc" },
-  statusText: { marginLeft: 12, color: "white", fontSize: 14 },
+  statusText: { marginTop: 8, color: "white", fontSize: 14, textAlign: "center" },
   logoutButton: {
     backgroundColor: "#4B8E89",
     paddingVertical: 14,

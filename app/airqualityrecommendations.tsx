@@ -2,6 +2,7 @@
 import { useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context"; // ✅ eklendi
 
 type RecPack = {
   title: string;
@@ -95,43 +96,49 @@ export default function AirQualityRecommendationsScreen() {
   const aqiNow = useMemo(() => {
     const raw = Array.isArray(params.aqi) ? params.aqi[0] : params.aqi;
     const num = parseFloat(String(raw ?? ""));
-    return Number.isFinite(num) ? num : 82; // default
+    return Number.isFinite(num) ? num : 82; // default value
   }, [params.aqi]);
 
   const key = aqiLevelKey(aqiNow);
   const pack = AQI_RECS[key];
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-      <Text style={styles.title}>Air Quality Recommendations</Text>
+    <SafeAreaView style={styles.safeArea}> {/* ✅ SafeAreaView eklendi */}
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+        <Text style={styles.title}>Air Quality Recommendations</Text>
 
-      <View style={styles.headerCard}>
-        <Text style={styles.headerLine}>
-          Current AQI <Text style={styles.bold}>{Math.round(aqiNow)}</Text> —{" "}
-          <Text style={styles.bold}>{pack.title}</Text> ({pack.range})
-        </Text>
-        <Text style={styles.subtle}>Advice adapts automatically as AQI changes.</Text>
-      </View>
+        <View style={styles.headerCard}>
+          <Text style={styles.headerLine}>
+            Current AQI <Text style={styles.bold}>{Math.round(aqiNow)}</Text> —{" "}
+            <Text style={styles.bold}>{pack.title}</Text> ({pack.range})
+          </Text>
+          <Text style={styles.subtle}>Advice adapts automatically as AQI changes.</Text>
+        </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>
-          {pack.title} ({pack.range})
-        </Text>
-        {pack.bullets.map((b, i) => (
-          <View key={i} style={styles.bulletRow}>
-            <Text style={styles.bulletDot}>•</Text>
-            <Text style={styles.bulletText}>{b}</Text>
-          </View>
-        ))}
-      </View>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>
+            {pack.title} ({pack.range})
+          </Text>
+          {pack.bullets.map((b, i) => (
+            <View key={i} style={styles.bulletRow}>
+              <Text style={styles.bulletDot}>•</Text>
+              <Text style={styles.bulletText}>{b}</Text>
+            </View>
+          ))}
+        </View>
 
-      <Text style={styles.disclaimer}>This content is educational and not medical advice.</Text>
-    </ScrollView>
+        <Text style={styles.disclaimer}>This content is educational and not medical advice.</Text>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 /* ---------------- Styles ---------------- */
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#7DAAA5", // ✅ üst alanla uyumlu renk
+  },
   container: { flex: 1, backgroundColor: "#7DAAA5" },
   title: {
     color: "#fff",

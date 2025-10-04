@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React from 'react';
-import { Dimensions, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Dimensions, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context'; // ✅ eklendi
 
 const backgroundColor = '#7DAAA5';
 const cardBackground = '#F2F2F2';
@@ -19,7 +19,7 @@ const recommendations = [
     'High humidity may cause discomfort, avoid intense outdoor activities.',
   ],
   [
-    'It’s a sunny day! You should apply sunscreen minimum in 50 spf.',
+    'It’s a sunny day! You should apply sunscreen minimum in 50 SPF.',
     'Protect your skin and eyes. Seek shade during midday hours to reduce UV exposure.',
   ],
   [
@@ -32,56 +32,101 @@ export default function DailyReportScreen() {
   const router = useRouter();
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor }} contentContainerStyle={{ padding: 16 }}>
-      
-      {/* Geri oku ve logo */}
-      <View style={{ position: 'relative', height: 80, marginBottom: 16 }}>
-        {/* Geri oku - sol üst */}
-        <TouchableOpacity onPress={() => router.back()} style={{ position: 'absolute', left: 0, top: 0 }}>
-          <Ionicons name="arrow-back" size={28} color={textColor} />
-        </TouchableOpacity>
+    <SafeAreaView style={styles.safeArea}> {/* ✅ SafeAreaView ile sarmalandı */}
+      <ScrollView style={styles.container} contentContainerStyle={{ padding: 16 }}>
+        {/* Header: Geri oku + Logo */}
+        <View style={styles.header}>
+          {/* Geri oku */}
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <Ionicons name="arrow-back" size={28} color={textColor} />
+          </TouchableOpacity>
 
-        {/* Logo - ortada */}
-        <View style={{ alignItems: 'center', justifyContent: 'center', height: '100%' }}>
-          <Image
-            source={require('../assets/logo.png')} // logo dosya yolu
-            style={{ width: 80, height: 80, resizeMode: 'contain' }}
-          />
+          {/* Logo ortada */}
+          <View style={styles.logoContainer}>
+            <Image
+              source={require('../assets/logo.png')}
+              style={styles.logo}
+            />
+          </View>
         </View>
-      </View>
 
-      {/* Başlık */}
-      <View style={{ alignItems: 'center', marginBottom: 20 }}>
-        <Text style={{
-          fontSize: 20,
-          fontWeight: 'bold',
-          color: '#fff',
-          backgroundColor: '#3B7D74',
-          paddingVertical: 8,
-          paddingHorizontal: 16,
-        }}>
-          Daily Report
-        </Text>
-      </View>
-
-      {/* Tavsiyeler */}
-      {recommendations.map((lines, index) => (
-        <View
-          key={index}
-          style={{
-            backgroundColor: cardBackground,
-            padding: 12,
-            marginBottom: 16,
-            borderRadius: 10,
-          }}
-        >
-          {lines.map((line, idx) => (
-            <Text key={idx} style={{ color: textColor, marginBottom: 4 }}>
-              • {line}
-            </Text>
-          ))}
+        {/* Başlık */}
+        <View style={styles.titleContainer}>
+          <Text style={styles.title}>Daily Report</Text>
         </View>
-      ))}
-    </ScrollView>
+
+        {/* Tavsiyeler */}
+        {recommendations.map((lines, index) => (
+          <View key={index} style={styles.card}>
+            {lines.map((line, idx) => (
+              <Text key={idx} style={styles.cardText}>
+                • {line}
+              </Text>
+            ))}
+          </View>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
+
+/* ---------------- Styles ---------------- */
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor,
+  },
+  container: {
+    flex: 1,
+    backgroundColor,
+  },
+  header: {
+    position: 'relative',
+    height: 80,
+    marginBottom: 16,
+  },
+  backButton: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    padding: 8,
+  },
+  logoContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: '100%',
+  },
+  logo: {
+    width: 80,
+    height: 80,
+    resizeMode: 'contain',
+  },
+  titleContainer: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#fff',
+    backgroundColor: '#3B7D74',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 6,
+  },
+  card: {
+    backgroundColor: cardBackground,
+    padding: 12,
+    marginBottom: 16,
+    borderRadius: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  cardText: {
+    color: textColor,
+    marginBottom: 4,
+    lineHeight: 20,
+  },
+});

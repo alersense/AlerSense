@@ -10,8 +10,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-const API_KEY =  // ← OpenAI API key buraya
+const API_KEY = // ← OpenAI API key buraya
 const API_URL = "http://10.202.199.98:3333"; // backend adresi
 
 export default function ChatScreen() {
@@ -26,7 +27,7 @@ export default function ChatScreen() {
   const [userAllergies, setUserAllergies] = useState<string[]>([]);
   const flatListRef = useRef<FlatList>(null);
 
-  // Backend'den kullanıcı alerjilerini çek
+  // 🧠 Kullanıcı profilini çek
   useEffect(() => {
     if (!userEmail) {
       console.warn("⚠️ userEmail yok, route parametresini kontrol et!");
@@ -48,7 +49,6 @@ export default function ChatScreen() {
         if (Array.isArray(data.allergies)) {
           allergies = data.allergies;
         } else if (typeof data.allergies === "string") {
-          // String olarak geldiyse virgül ile ayır
           allergies = data.allergies.split(",").map((a: string) => a.trim());
         }
 
@@ -61,6 +61,7 @@ export default function ChatScreen() {
     fetchProfile();
   }, [userEmail]);
 
+  // ✉️ Mesaj gönder
   const sendMessage = async () => {
     if (!input.trim()) return;
 
@@ -101,7 +102,7 @@ export default function ChatScreen() {
 
       const data = await response.json();
       const assistantContent =
-        data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? "Cevap alınamadı.";
+        data?.choices?.[0]?.message?.content ?? "Cevap alınamadı.";
 
       setMessages((prev) => [...prev, { role: "assistant", content: assistantContent }]);
     } catch (err) {
@@ -117,64 +118,78 @@ export default function ChatScreen() {
   }, [messages]);
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-    >
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          value={input}
-          onChangeText={setInput}
-          placeholder="Mesajınızı yazın..."
-          placeholderTextColor="#555"
-          multiline
+    <SafeAreaView style={styles.safeArea}> {/* ✅ safe area eklendi */}
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        {/* Alerji Başlığı */}
+        <View style={styles.allergyHeader}>
+          <Text style={styles.allergyHeaderText}>
+            Alerjiler: {userAllergies.length ? userAllergies.join(", ") : "Yok"}
+          </Text>
+        </View>
+
+        {/* Mesaj Listesi */}
+        <FlatList
+          ref={flatListRef}
+          data={messages}
+          keyExtractor={(_, i) => i.toString()}
+          contentContainerStyle={{ paddingTop: 10 }}
+          style={{ flex: 1, marginTop: 10 }}
+          renderItem={({ item }) => (
+            <View
+              style={[
+                styles.messageBubble,
+                item.role === "user" ? styles.userBubble : styles.botBubble,
+              ]}
+            >
+              <Text style={styles.messageText}>{item.content}</Text>
+            </View>
+          )}
         />
-        <TouchableOpacity
-          style={[styles.sendButton, loading && { opacity: 0.6 }]}
-          onPress={sendMessage}
-          disabled={loading}
-        >
-          <Text style={styles.sendButtonText}>{loading ? "..." : "Gönder"}</Text>
-        </TouchableOpacity>
-      </View>
 
-      <View style={styles.allergyHeader}>
-        <Text style={styles.allergyHeaderText}>
-          Alerjiler: {userAllergies.length ? userAllergies.join(", ") : "Yok"}
-        </Text>
-      </View>
-
-      <FlatList
-        ref={flatListRef}
-        data={messages}
-        keyExtractor={(_, i) => i.toString()}
-        contentContainerStyle={{ paddingTop: 10 }}
-        style={{ marginTop: 10 }}
-        renderItem={({ item }) => (
-          <View
-            style={[
-              styles.messageBubble,
-              item.role === "user" ? styles.userBubble : styles.botBubble,
-            ]}
+        {/* Giriş Alanı */}
+        <View style={styles.inputContainer}>
+          <TextInput
+            style={styles.input}
+            value={input}
+            onChangeText={setInput}
+            placeholder="Mesajınızı yazın..."
+            placeholderTextColor="#555"
+            multiline
+          />
+          <TouchableOpacity
+            style={[styles.sendButton, loading && { opacity: 0.6 }]}
+            onPress={sendMessage}
+            disabled={loading}
           >
-            <Text style={styles.messageText}>{item.content}</Text>
-          </View>
-        )}
-      />
-    </KeyboardAvoidingView>
+            <Text style={styles.sendButtonText}>{loading ? "..." : "Gönder"}</Text>
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
+/* ----------------- Styles ----------------- */
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#7DAAA5", padding: 10 },
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#7DAAA5", // ✅ safe area da aynı renkte
+  },
+  container: {
+    flex: 1,
+    padding: 10,
+    backgroundColor: "#7DAAA5",
+  },
   allergyHeader: {
     paddingHorizontal: 8,
     paddingVertical: 6,
     backgroundColor: "#6f9f95",
     borderRadius: 8,
     alignSelf: "flex-start",
-    marginTop: 12,
+    marginTop: 8,
   },
   allergyHeaderText: { color: "#fff", fontSize: 13 },
   messageBubble: {
