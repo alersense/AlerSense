@@ -63,20 +63,32 @@ function SegmentedBar({
     </View>
   );
 }
+function uvCategory(value: number) {
+  if (value < 3)   return { label: "Low",       color: "#4CAF50" };
+  if (value < 6)   return { label: "Moderate",  color: "#FFEB3B" };
+  if (value < 8)   return { label: "High",      color: "#FFA726" };
+  if (value < 11)  return { label: "Very High", color: "#EF5350" };
+  return             { label: "Extreme",   color: "#8E24AA" };
+}
 
 /* -------------------- UV Index -------------------- */
 export function UVIndexBar({ value }: { value: number }) {
   const segments: Segment[] = [
-    { from: 0, to: 3, color: "#4CAF50", label: "1–2" },
-    { from: 3, to: 6, color: "#FFEB3B", label: "3–5" },
-    { from: 6, to: 8, color: "#FFA726", label: "6–7" },
+    { from: 0, to: 3,  color: "#4CAF50", label: "1–2" },
+    { from: 3, to: 6,  color: "#FFEB3B", label: "3–5" },
+    { from: 6, to: 8,  color: "#FFA726", label: "6–7" },
     { from: 8, to: 11, color: "#EF5350", label: "8–10" },
-    { from: 11, to: 12, color: "#8E24AA", label: "11+" },
+    { from: 11, to: 12,color: "#8E24AA", label: "11+" },
   ];
+  const cat = uvCategory(value);
+
   return (
     <View>
       <SegmentedBar value={value} min={0} max={12} segments={segments} />
-      <Text style={styles.valueText}>UV: {value.toFixed(1)}</Text>
+      <Text style={styles.valueText}>
+        UV: {value.toFixed(1)} — 
+        <Text style={{ fontWeight: "700" }}>{` ${cat.label}`}</Text>
+      </Text>
     </View>
   );
 }
@@ -84,11 +96,11 @@ export function UVIndexBar({ value }: { value: number }) {
 /* -------------------- Pollen Index -------------------- */
 export function PollenIndexBar({ value }: { value: number }) {
   const segments: Segment[] = [
-    { from: 0, to: 1, color: "#C62828", label: "NO" },
-    { from: 1, to: 2, color: "#EF6C00", label: "LOW" },
+    { from: 0, to: 1, color: "#2E7D32", label: "NO" }, 
+    { from: 1, to: 2, color: "#7CB342", label: "LOW" },
     { from: 2, to: 3, color: "#FBC02D", label: "MOD" },
-    { from: 3, to: 4, color: "#7CB342", label: "HIGH" },
-    { from: 4, to: 5, color: "#2E7D32", label: "MAX" },
+    { from: 3, to: 4, color: "#EF6C00", label: "HIGH" },
+    { from: 4, to: 5, color: "#C62828", label: "MAX" },
   ];
   return (
     <View>

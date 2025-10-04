@@ -63,7 +63,7 @@ export default function ChatScreen() {
           style={styles.input}
           value={input}
           onChangeText={setInput}
-          placeholder="Mesajınızı yazın..."
+          placeholder="How can I help you..."
           placeholderTextColor="#555"
         />
         <TouchableOpacity
