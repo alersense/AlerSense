@@ -31,15 +31,17 @@ export type AirQualityPoint = {
 };
 
 export async function getAirQuality(lat?: number, lon?: number): Promise<AirQualityPoint[]> {
-  const { lat: LAT, lon: LON } = (lat != null && lon != null) ? { lat, lon } : CURRENT_COORDS;
+  const { lat: LAT, lon: LON } = (lat != null && lon != null)
+    ? { lat, lon }
+    : CURRENT_COORDS;
 
   const url = withParams(BASE_AIR, {
     latitude: LAT,
     longitude: LON,
-    hourly: "pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi",
+    // 🔹 Burada european_aqi isteğini özellikle ekliyoruz:
+    hourly: "pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,european_aqi",
     timezone: "Europe/Istanbul",
   });
-  
 
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Open-Meteo AQI error: ${res.status}`);
@@ -47,7 +49,7 @@ export async function getAirQuality(lat?: number, lon?: number): Promise<AirQual
 
   return j.hourly.time.map((t: string, i: number) => ({
     time: t,
-    us_aqi: j.hourly.european_aqi?.[i],   
+    european_aqi: j.hourly.european_aqi?.[i],
     pm10: j.hourly.pm10?.[i],
     pm2_5: j.hourly.pm2_5?.[i],
     carbon_monoxide: j.hourly.carbon_monoxide?.[i],
@@ -55,7 +57,6 @@ export async function getAirQuality(lat?: number, lon?: number): Promise<AirQual
     sulphur_dioxide: j.hourly.sulphur_dioxide?.[i],
     ozone: j.hourly.ozone?.[i],
   }));
-  
 }
 // --- Yardımcı ---
 const withParams = (url: string, params: Record<string, string | number>) =>
@@ -180,14 +181,16 @@ if (__DEV__) {
       console.log("➡️ DEBUG: Fetching Open-Meteo data...");
       const { lat, lon } = getCoords(); // 👈 merkezi koordinatı kullan
 
-      const [weather, uvp] = await Promise.all([
+      const [weather, uvp, aqi] = await Promise.all([
         getWeather(),       // param vermezsen CURRENT_COORDS
         getUVandPollen(),   // param vermezsen CURRENT_COORDS
+        getAirQuality(),    // param vermezsen CURRENT_COORDS
       ]);
 
       console.log("📍 Coords used:", { lat, lon });
       console.log("🌡️ Weather sample (0..1):", weather.slice(0, 2));
       console.log("☀️ UV & Pollen sample (0..1):", uvp.slice(0, 2));
+      console.log("🌫️ Air Quality sample (0..1):", aqi.slice(0, 2));
 
       const now = {
         time: weather[0]?.time,

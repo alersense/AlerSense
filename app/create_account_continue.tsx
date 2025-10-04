@@ -134,6 +134,7 @@ export default function CreateAccountContinue() {
           name: name ?? "",
           lat: coords?.lat?.toString() ?? "",
           lon: coords?.lon?.toString() ?? "",
+          email: email ?? "", 
         },
       });
     } catch (e: any) {

@@ -5,13 +5,13 @@ import Svg, { Circle, Line, Path, Polygon } from "react-native-svg";
 type Band = { from: number; to: number; color: string };
 
 const DEFAULT_BANDS: Band[] = [
-  { from: 0,   to: 50,  color: "#37C9C9" }, // Good (turkuaz)
-  { from: 50,  to: 100, color: "#9AD956" }, // Moderate (açık yeşil)
-  { from: 100, to: 150, color: "#FFD24A" }, // USG (sarı)
-  { from: 150, to: 200, color: "#FF6B6B" }, // Unhealthy (kırmızı)
-  { from: 200, to: 300, color: "#E573AB" }, // Very Unhealthy (pembe)
-  { from: 300, to: 500, color: "#7E57C2" }, // Hazardous (mor)
+  { from: 0,  to: 20,  color: "#4CAF50" },  // Very Good (yeşil)
+  { from: 20, to: 40,  color: "#8BC34A" },  // Good (açık yeşil)
+  { from: 40, to: 60,  color: "#FFEB3B" },  // Moderate (sarı)
+  { from: 60, to: 80,  color: "#FF9800" },  // Poor (turuncu)
+  { from: 80, to: 100, color: "#F44336" },  // Very Poor (kırmızı)
 ];
+
 
 type Props = {
   value: number;           // 0..max (AQI için 0..500)
@@ -26,13 +26,13 @@ type Props = {
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 
 function aqiCategory(value: number) {
-  if (value <= 50)  return { label: "Good" };
-  if (value <= 100) return { label: "Moderate" };
-  if (value <= 150) return { label: "Unhealthy for Sensitive Groups" };
-  if (value <= 200) return { label: "Unhealthy" };
-  if (value <= 300) return { label: "Very Unhealthy" };
-  return { label: "Hazardous" };
+  if (value <= 20)  return { label: "Very Good" };
+  if (value <= 40)  return { label: "Good" };
+  if (value <= 60)  return { label: "Moderate" };
+  if (value <= 80)  return { label: "Poor" };
+  return { label: "Very Poor" };
 }
+
 
 /** 0° = sağ, 90° = yukarı olacak şekilde, saat yönünde yay çizer (startDeg > endDeg) */
 function arcPath(cx: number, cy: number, r: number, startDeg: number, endDeg: number) {
@@ -49,13 +49,14 @@ function arcPath(cx: number, cy: number, r: number, startDeg: number, endDeg: nu
 
 export default function RoundMeter({
   value,
-  max = 500,
+  max = 100, // 👈 500 değil artık 100
   width = 280,
   height = 170,
   radius = 100,
   strokeWidth = 18,
   bands = DEFAULT_BANDS,
-}: Props) {
+}: Props)
+{
   const cx = width / 2;
   const cy = radius + strokeWidth / 2 + 14; // taban çizgisi
   const v = clamp(value, 0, max);

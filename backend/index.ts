@@ -397,6 +397,32 @@ app.post("/user/update-profile", async (req, res) => {
   }
 });
 
+//--------------------- CHAT PAGE(MAINSCREEN) ---------------------
+app.get("/user/profile", async (req, res) => {
+  try {
+    const email = String(req.query.email || "").trim().toLowerCase();
+    if (!email) return res.status(400).json({ error: "Email required" });
+
+    const out = await ddb.send(
+      new ScanCommand({
+        TableName: process.env.DDB_TABLE_USERS,
+        FilterExpression: "#e = :e",
+        ExpressionAttributeNames: { "#e": "email" },
+        ExpressionAttributeValues: { ":e": email },
+        ProjectionExpression: "user_id, email, allergies",
+        ConsistentRead: true,
+      })
+    );
+
+    if (!out.Items?.length) return res.status(404).json({ error: "User not found" });
+
+    const user = out.Items[0];
+    res.json(user);
+  } catch (err) {
+    console.error("Profile fetch error:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 
 //--------------------- SETTINGS PAGE ---------------------
 

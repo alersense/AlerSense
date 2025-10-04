@@ -1,4 +1,4 @@
-// app/chat.tsx
+import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   FlatList,
@@ -11,37 +11,101 @@ import {
   View,
 } from "react-native";
 
+const API_KEY =  // ← OpenAI API key buraya
+const API_URL = "http://10.202.199.98:3333"; // backend adresi
+
 export default function ChatScreen() {
+  const rawParams = useLocalSearchParams();
+  const userEmail = Array.isArray(rawParams.email)
+    ? rawParams.email[0]
+    : (rawParams.email as string | undefined);
+
   const [messages, setMessages] = useState<any[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [userAllergies, setUserAllergies] = useState<string[]>([]);
   const flatListRef = useRef<FlatList>(null);
+
+  // Backend'den kullanıcı alerjilerini çek
+  useEffect(() => {
+    if (!userEmail) {
+      console.warn("⚠️ userEmail yok, route parametresini kontrol et!");
+      return;
+    }
+
+    const fetchProfile = async () => {
+      try {
+        console.log("➡️ Fetching profile:", `${API_URL}/user/profile?email=${userEmail}`);
+        const res = await fetch(`${API_URL}/user/profile?email=${encodeURIComponent(userEmail)}`);
+        if (!res.ok) {
+          console.warn("❌ Profil isteği başarısız:", res.status);
+          return;
+        }
+        const data = await res.json();
+        console.log("✅ Profil cevabı:", data);
+
+        let allergies: string[] = [];
+        if (Array.isArray(data.allergies)) {
+          allergies = data.allergies;
+        } else if (typeof data.allergies === "string") {
+          // String olarak geldiyse virgül ile ayır
+          allergies = data.allergies.split(",").map((a: string) => a.trim());
+        }
+
+        setUserAllergies(allergies);
+      } catch (err) {
+        console.error("Profil alınamadı:", err);
+      }
+    };
+
+    fetchProfile();
+  }, [userEmail]);
 
   const sendMessage = async () => {
     if (!input.trim()) return;
 
     const userMessage = { role: "user", content: input };
-    setMessages([...messages, userMessage]);
+    setMessages((prev) => [...prev, userMessage]);
     setInput("");
     setLoading(true);
 
     try {
+      const systemPrompt = {
+        role: "system",
+        content: `Sen bir sağlık asistanısın. Kullanıcının alerjileri: ${
+          userAllergies.length ? userAllergies.join(", ") : "yok"
+        }. Bu alerjileri her cevabında dikkate al; eğer bir yiyecek veya madde alerji içeriyorsa açıkça uyar.`,
+      };
+
+      const outboundMessages = [systemPrompt, ...messages, userMessage];
+
       const response = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": 
+          Authorization: `Bearer ${API_KEY}`,
         },
         body: JSON.stringify({
           model: "gpt-3.5-turbo",
-          messages: [...messages, userMessage],
+          messages: outboundMessages,
+          temperature: 0.2,
+          max_tokens: 800,
         }),
       });
 
+      if (!response.ok) {
+        const text = await response.text().catch(() => `HTTP ${response.status}`);
+        setMessages((prev) => [...prev, { role: "assistant", content: `Sunucu hatası: ${text}` }]);
+        return;
+      }
+
       const data = await response.json();
-      const botMessage = { role: "assistant", content: data.choices[0].message.content };
-      setMessages((prev) => [...prev, botMessage]);
+      const assistantContent =
+        data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? "Cevap alınamadı.";
+
+      setMessages((prev) => [...prev, { role: "assistant", content: assistantContent }]);
     } catch (err) {
+      console.error("Chat hatası:", err);
       setMessages((prev) => [...prev, { role: "assistant", content: "Hata oluştu." }]);
     } finally {
       setLoading(false);
@@ -57,14 +121,14 @@ export default function ChatScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      {/* Input alanı en üstte */}
       <View style={styles.inputContainer}>
         <TextInput
           style={styles.input}
           value={input}
           onChangeText={setInput}
-          placeholder="How can I help you..."
+          placeholder="Mesajınızı yazın..."
           placeholderTextColor="#555"
+          multiline
         />
         <TouchableOpacity
           style={[styles.sendButton, loading && { opacity: 0.6 }]}
@@ -75,7 +139,12 @@ export default function ChatScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Mesajlar input’un altından başlar */}
+      <View style={styles.allergyHeader}>
+        <Text style={styles.allergyHeaderText}>
+          Alerjiler: {userAllergies.length ? userAllergies.join(", ") : "Yok"}
+        </Text>
+      </View>
+
       <FlatList
         ref={flatListRef}
         data={messages}
@@ -98,11 +167,16 @@ export default function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#7DAAA5",
-    padding: 10,
+  container: { flex: 1, backgroundColor: "#7DAAA5", padding: 10 },
+  allergyHeader: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    backgroundColor: "#6f9f95",
+    borderRadius: 8,
+    alignSelf: "flex-start",
+    marginTop: 12,
   },
+  allergyHeaderText: { color: "#fff", fontSize: 13 },
   messageBubble: {
     padding: 12,
     borderRadius: 20,
@@ -114,18 +188,9 @@ const styles = StyleSheet.create({
     shadowRadius: 1.5,
     elevation: 2,
   },
-  userBubble: {
-    backgroundColor: "#dcf8c6",
-    alignSelf: "flex-end",
-  },
-  botBubble: {
-    backgroundColor: "#f1f0f0",
-    alignSelf: "flex-start",
-  },
-  messageText: {
-    fontSize: 16,
-    color: "#000",
-  },
+  userBubble: { backgroundColor: "#dcf8c6", alignSelf: "flex-end" },
+  botBubble: { backgroundColor: "#f1f0f0", alignSelf: "flex-start" },
+  messageText: { fontSize: 16, color: "#000" },
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -146,9 +211,5 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginLeft: 8,
   },
-  sendButtonText: {
-    color: "#fff",
-    fontWeight: "bold",
-    fontSize: 16,
-  },
+  sendButtonText: { color: "#fff", fontWeight: "bold", fontSize: 16 },
 });

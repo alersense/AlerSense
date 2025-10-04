@@ -57,39 +57,53 @@ export default function RegisterScreen() {
 
   const handleContinue = async () => {
     if (loading) return;
-
+  
     const trimmedEmail = email.trim().toLowerCase();
     const name = fullName.trim();
-
+  
     if (!name || !trimmedEmail || !password || !confirmPassword) {
-      setMessageColor("red"); setMessage("Please fill in all fields"); return;
+      setMessageColor("red");
+      setMessage("Please fill in all fields");
+      return;
     }
+  
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
-    if (!emailOk) { setMessageColor("red"); setMessage("Invalid email"); return; }
+    if (!emailOk) {
+      setMessageColor("red");
+      setMessage("Invalid email");
+      return;
+    }
+  
     if (password !== confirmPassword) {
-      setMessageColor("red"); setMessage("Passwords do not match"); return;
+      setMessageColor("red");
+      setMessage("Passwords do not match");
+      return;
     }
+  
     if (!lengthOk || !hasUpper || !hasLower || !hasDigit) {
-      setMessageColor("red"); setMessage("Password does not meet the required criteria"); return;
+      setMessageColor("red");
+      setMessage("Password does not meet the required criteria");
+      return;
     }
-
+  
     setLoading(true);
     try {
-      // 1. Kullanıcıyı oluştur (backend’e kaydet)
+      // 1️⃣ Backend’e kullanıcı oluşturma isteği
       const res = await fetch(`${API_URL}/users`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, email: trimmedEmail, password }),
       });
+  
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || `HTTP ${res.status}`);
       }
-    
-      // 2. Expo push token al
+  
+      // 2️⃣ Push token alma
       const token = await registerForPushNotificationsAsync();
-    
-      // 3. Token’ı backend’e kaydet
+  
+      // 3️⃣ Backend’e push token kaydet
       if (token) {
         await fetch(`${API_URL}/me/push-token`, {
           method: "POST",
@@ -97,20 +111,29 @@ export default function RegisterScreen() {
           body: JSON.stringify({ email: trimmedEmail, token }),
         });
       }
-    
-      // 4. Sonraki sayfaya geç
+  
+      // 4️⃣ Yönlendirme (email parametresiyle birlikte!)
+      console.log("Navigating to /create_account_continue with:", {
+        name,
+        email: trimmedEmail,
+      });
+  
       router.push({
         pathname: "/create_account_continue",
-        params: { name, email: trimmedEmail, password },
+        params: {
+          name,
+          email: trimmedEmail, // ✅ EKLENDİ
+          password,
+        },
       });
     } catch (err: any) {
       setMessageColor("red");
       setMessage(err?.message ?? "Registration failed");
-    }
-    finally {
+    } finally {
       setLoading(false);
     }
   };
+  
 
   return (
     <View style={styles.container}>

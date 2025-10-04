@@ -38,6 +38,7 @@ export default function SignInScreen() {
           lat: user.lat?.toString() ?? "",
           lon: user.lon?.toString() ?? "",
           name: user.name ?? email,
+          email: user.email ?? email,
         },
       });
     }
