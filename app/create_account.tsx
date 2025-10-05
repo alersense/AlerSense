@@ -29,7 +29,6 @@ export default function RegisterScreen() {
   const [messageColor, setMessageColor] = useState("red");
   const [loading, setLoading] = useState(false);
 
-  // Şifre kriter kontrolü (8 karaktere çekildi)
   const lengthOk = password.length >= 8;
   const hasUpper = /[A-Z]/.test(password);
   const hasLower = /[a-z]/.test(password);
@@ -51,7 +50,7 @@ export default function RegisterScreen() {
         setMessage("");
       }
     } catch {
-      setEmailStatus("idle"); // ağ hatasında formu kilitleme
+      setEmailStatus("idle"); 
     }
   }
 
@@ -88,7 +87,6 @@ export default function RegisterScreen() {
   
     setLoading(true);
     try {
-      // 1️⃣ Backend’e kullanıcı oluşturma isteği
       const res = await fetch(`${API_URL}/users`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -100,10 +98,8 @@ export default function RegisterScreen() {
         throw new Error(err.error || `HTTP ${res.status}`);
       }
   
-      // 2️⃣ Push token alma
       const token = await registerForPushNotificationsAsync();
   
-      // 3️⃣ Backend’e push token kaydet
       if (token) {
         await fetch(`${API_URL}/me/push-token`, {
           method: "POST",
@@ -112,7 +108,6 @@ export default function RegisterScreen() {
         });
       }
   
-      // 4️⃣ Yönlendirme (email parametresiyle birlikte!)
       console.log("Navigating to /create_account_continue with:", {
         name,
         email: trimmedEmail,
@@ -122,7 +117,7 @@ export default function RegisterScreen() {
         pathname: "/create_account_continue",
         params: {
           name,
-          email: trimmedEmail, // ✅ EKLENDİ
+          email: trimmedEmail, 
           password,
         },
       });

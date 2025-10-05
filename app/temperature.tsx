@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   flexDirection: "row",
   justifyContent: "space-between",
   alignItems: "center",
-  backgroundColor: "#6fbf73", // Yeşil kutu
+  backgroundColor: "#6fbf73", 
   paddingHorizontal: 10,
   paddingVertical: 8,
   borderRadius: 10,
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
 },
 
 moreInfoButton: {
-  backgroundColor: "#4e944f", // Daha koyu yeşil
+  backgroundColor: "#4e944f", 
   paddingVertical: 4,
   paddingHorizontal: 8,
   borderRadius: 6,

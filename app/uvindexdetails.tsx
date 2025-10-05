@@ -233,10 +233,8 @@ function UVLineChart({ data, width, height = 220 }: ChartProps) {
         </G>
       ))}
 
-      {/* Main Line */}
       <Path d={path} fill="none" stroke="#2b8a7e" strokeWidth={2.5} />
 
-      {/* Peak marker */}
       <G>
         <Line
           x1={x(peakHour)}

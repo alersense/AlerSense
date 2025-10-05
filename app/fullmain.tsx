@@ -7,18 +7,14 @@ export default function WeatherQualityScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      {/* Sadece Ok İkonu */}
       <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
         <Text style={styles.backArrow}>←</Text>
       </TouchableOpacity>
 
-      {/* Logo */}
       <Image source={require('../assets/logo.png')} style={styles.logo} />
 
-      {/* Başlık */}
       <Text style={styles.title}>Weather Quality</Text>
 
-      {/* Sıcaklık kutusu */}
       <TouchableOpacity
         style={styles.tempBox}
         onPress={() => router.push('/temperature')}
@@ -29,18 +25,15 @@ export default function WeatherQualityScreen() {
         </View>
       </TouchableOpacity>
 
-      {/* Büyük sıcaklık dairesi */}
       <View style={styles.tempCircle}>
         <Text style={styles.tempValue}>36°</Text>
       </View>
 
-      {/* Hava durumu açıklaması */}
       <View style={styles.conditionRow}>
         <Text style={styles.conditionLabel}>Expected Weather Condition:</Text>
         <Text style={styles.conditionIcon}>⛅</Text>
       </View>
 
-      {/* Bilgi kutuları */}
       {[
         { icon: '       🌞', label: '                     UV Index', value: '8' },
         { icon: '       🌼', label: '                     Pollen', value: '8.1 / 12' },
@@ -64,7 +57,6 @@ export default function WeatherQualityScreen() {
         </TouchableOpacity>
       ))}
 
-      {/* Alt ikon */}
       <View style={styles.bottomIcon}>
         <Text style={{ fontSize: 24, color: 'white' }}>👤</Text>
       </View>

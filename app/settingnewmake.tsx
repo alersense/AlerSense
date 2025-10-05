@@ -47,7 +47,6 @@ export default function SettingsScreen() {
   ]);
   const [allergyStatus, setAllergyStatus] = useState("");
 
-  // Conditions
   const [conditionOpen, setConditionOpen] = useState(false);
   const [conditionValue, setConditionValue] = useState<string[]>([]);
   const [conditionItems, setConditionItems] = useState([
@@ -64,18 +63,15 @@ export default function SettingsScreen() {
   ]);
   const [conditionStatus, setConditionStatus] = useState("");
 
-  // Location
   const [newLocation, setNewLocation] = useState("");
   const [locationStatus, setLocationStatus] = useState("");
   const [loadingLocation, setLoadingLocation] = useState(false);
 
-  // 🔙 Logout
   const handleLogout = async () => {
     await signOut();
     router.replace("/create_account");
   };
 
-  // 🔤 Change Username
   const handleChangeUsername = async () => {
     if (!newUsername) return setUsernameStatus("Please enter a new username");
     if (!user) return setUsernameStatus("Not logged in");
@@ -88,7 +84,6 @@ export default function SettingsScreen() {
     }
   };
 
-  // 🔒 Change Password
   const handleChangePassword = async () => {
     if (!oldPassword || !newPassword)
       return setPasswordStatus("Fill both password fields");
@@ -106,7 +101,6 @@ export default function SettingsScreen() {
     }
   };
 
-  // 🌿 Update Allergies
   const handleConfirmAllergies = async () => {
     if (!user) return setAllergyStatus("Not logged in");
     try {
@@ -118,7 +112,6 @@ export default function SettingsScreen() {
     }
   };
 
-  // 💊 Update Conditions
   const handleConfirmConditions = async () => {
     if (!user) return setConditionStatus("Not logged in");
     try {
@@ -130,7 +123,6 @@ export default function SettingsScreen() {
     }
   };
 
-  // 📍 Update Location
   const handleConfirmLocation = async () => {
     if (!newLocation.trim()) return setLocationStatus("Please enter a location");
     if (!user) return setLocationStatus("Not logged in");

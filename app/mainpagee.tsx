@@ -72,12 +72,9 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>  
       <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
-        {/* Geri Butonu */}
-        
 
         <Text style={styles.welcomeText}>Welcome back, {userName}!</Text>
 
-        {/* UV Index */}
         <IndexCard
           title="UV Index"
           onRecommendationsPress={() =>
@@ -88,7 +85,6 @@ export default function HomeScreen() {
           {loading || uv === null ? <Loader /> : <UVIndexBar value={uv!} />}
         </IndexCard>
 
-        {/* Air Quality */}
         <IndexCard
           title="Air Quality Index"
           onRecommendationsPress={() =>
@@ -99,7 +95,6 @@ export default function HomeScreen() {
           {showSkeleton ? <Loader /> : <RoundMeter value={aqi!} />}
         </IndexCard>
 
-        {/* Pollen */}
         <IndexCard
           title="Pollen Index"
           onRecommendationsPress={() => {
@@ -110,7 +105,6 @@ export default function HomeScreen() {
           {showSkeleton ? <Loader /> : <PollenIndexBar value={pollen!} />}
         </IndexCard>
 
-        {/* Daily Reports */}
         <TouchableOpacity style={styles.dailyReportButton} onPress={() =>
       router.push({
         pathname: "/dailyreports",
@@ -121,7 +115,6 @@ export default function HomeScreen() {
           <Text style={styles.dailyReportText}>See the daily report</Text>
         </TouchableOpacity>
 
-        {/* Allergy Chatbot */}
         <TouchableOpacity
           style={[styles.dailyReportButton, { backgroundColor: "#6C9A8B", marginTop: 10 }]}
           onPress={() => router.push({ pathname: "/mainscreen", params: { email: userEmail } })}
@@ -129,7 +122,6 @@ export default function HomeScreen() {
           <Text style={styles.dailyReportText}>Go to Allergy Chatbot</Text>
         </TouchableOpacity>
 
-        {/* Bottom bar */}
         <View style={styles.bottomBar}>
           <TouchableOpacity onPress={() => router.push("/settingnewmake")}>
             <Ionicons name="person-circle" size={46} color="white" />

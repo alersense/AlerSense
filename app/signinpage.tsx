@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Alert, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { checkEmail } from "../services/auth"; // 👈 eklendi
+import { checkEmail } from "../services/auth"; 
 
 type EmailStatus = "idle" | "checking" | "available" | "taken";
 
@@ -9,7 +9,7 @@ export default function RegisterScreen() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [emailStatus, setEmailStatus] = useState<EmailStatus>("idle"); // 👈 eklendi
+  const [emailStatus, setEmailStatus] = useState<EmailStatus>("idle"); 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -24,7 +24,7 @@ export default function RegisterScreen() {
       const res = await checkEmail(mail);
       setEmailStatus(res?.exists ? "taken" : "available");
     } catch {
-      setEmailStatus("idle"); // ağ hatası → formu kilitlemeyelim
+      setEmailStatus("idle"); 
     }
   }
 
@@ -53,7 +53,6 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
-      // Yarış durumlarına karşı son kontrol:
       const exists = await checkEmail(mail).then(r => r?.exists).catch(() => false);
       if (exists) {
         setEmailStatus("taken");
@@ -61,7 +60,6 @@ export default function RegisterScreen() {
         return;
       }
 
-      // 2. adıma geç (konum/alerji vs. burada toplanıyor)
       router.push({ pathname: "/create_account_continue", params: { name, email: mail, password } });
     } finally {
       setLoading(false);
@@ -87,8 +85,8 @@ export default function RegisterScreen() {
         style={styles.input}
         placeholder="email@domain.com"
         value={email}
-        onChangeText={(t) => { setEmail(t); setEmailStatus("idle"); }} // 👈 durum sıfırla
-        onBlur={onEmailBlur} // 👈 blur’da kontrol et
+        onChangeText={(t) => { setEmail(t); setEmailStatus("idle"); }} 
+        onBlur={onEmailBlur} 
         placeholderTextColor="#ccc"
         keyboardType="email-address"
         autoCapitalize="none"
