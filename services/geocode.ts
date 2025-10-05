@@ -1,6 +1,6 @@
 export type Coords = { lat: number; lon: number };
 export type GeoResult = Coords & {
-  resolvedName?: string;  // "Ankara, Türkiye" gibi
+  resolvedName?: string;  
 };
 
 export async function geocodeCity(city: string): Promise<GeoResult | null> {

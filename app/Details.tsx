@@ -76,12 +76,10 @@ export default function HumidityScreen() {
         contentContainerStyle={{ padding: 16 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* 🔙 Geri Oku */}
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Ionicons name="arrow-back" size={28} color={textColor} />
         </TouchableOpacity>
 
-        {/* 🧠 Logo */}
         <View style={styles.logoContainer}>
           <Image
             source={require("../assets/logo.png")} 
@@ -89,12 +87,11 @@ export default function HumidityScreen() {
           />
         </View>
 
-        {/* 🧾 Başlık */}
         <View style={styles.titleBox}>
           <Text style={styles.titleText}>Weekly Humidity Analysis</Text>
         </View>
 
-        {/* 📅 Günlük Kutular */}
+
         {days.map((day, index) => (
           <View key={index} style={styles.dayContainer}>
             <View style={styles.dayHeader}>

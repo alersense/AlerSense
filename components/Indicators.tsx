@@ -30,7 +30,6 @@ function SegmentedBar({
 
   return (
     <View style={[styles.barOuter, { paddingBottom: 14 }]} onLayout={onLayout}>
-      {/* iç bar: yuvarlak köşe + overflow hidden burada */}
       <View style={[styles.barInner, { height }]}>
         {segments.map((s, i) => {
           const segW = ((s.to - s.from) / (max - min)) * 100;
@@ -43,7 +42,6 @@ function SegmentedBar({
         })}
       </View>
 
-      {/* Ok: dış kapsayıcı relative, overflow yok → artık kesilmiyor */}
       <Ionicons
         name="caret-up-outline"
         size={20}
@@ -110,7 +108,7 @@ export function PollenIndexBar({ value }: { value: number }) {
   );
 }
 
-/* -------------------- AQI Gauge (yarım daire) — STROKE tabanlı -------------------- */
+/* -------------------- AQI Gauge -------------------- */
 type Band = { to: number; color: string; label: string };
 const AQI_BANDS: Band[] = [
   { to: 50, color: "#66BB6A", label: "Good" },
@@ -126,12 +124,11 @@ function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
   return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
 }
 
-// saat yönünde (start> end) bir yay için path (stroke çizilecek)
 function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg: number) {
   const start = polarToCartesian(cx, cy, r, startDeg);
   const end = polarToCartesian(cx, cy, r, endDeg);
   const largeArc = Math.abs(endDeg - startDeg) > 180 ? 1 : 0;
-  const sweep = 1; // saat yönü
+  const sweep = 1; 
   return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} ${sweep} ${end.x} ${end.y}`;
 }
 
@@ -146,7 +143,7 @@ export function AQIGauge({ value }: { value: number }) {
   const max = 500;
   const v = Math.max(0, Math.min(max, value));
 
-  // Bant yayları
+
   const arcs: { d: string; color: string }[] = [];
   let prev = 0;
   for (const b of AQI_BANDS) {
@@ -156,22 +153,20 @@ export function AQIGauge({ value }: { value: number }) {
     prev = b.to;
   }
 
-  // İğne
+
   const needleAngle = 180 - (v / max) * 180;
   const tip = polarToCartesian(cx, cy, r, needleAngle);
 
   return (
     <View style={{ alignItems: "center" }}>
       <Svg width={width} height={height}>
-        {/* Arka plan track */}
         <Path d={describeArc(cx, cy, r, 180, 0)} stroke="#E6E6E6" strokeWidth={strokeW} fill="none" />
 
-        {/* Renkli bantlar */}
+
         {arcs.map((a, i) => (
           <Path key={i} d={a.d} stroke={a.color} strokeWidth={strokeW} fill="none" strokeLinecap="butt" />
         ))}
 
-        {/* İğne */}
         <Line x1={cx} y1={cy} x2={tip.x} y2={tip.y} stroke="#2D2D2D" strokeWidth={3} />
         <Circle cx={cx} cy={cy} r={4} fill="#2D2D2D" />
       </Svg>
@@ -182,11 +177,9 @@ export function AQIGauge({ value }: { value: number }) {
 
 /* -------------------- Styles -------------------- */
 const styles = StyleSheet.create({
-  // dış kapsayıcı: oka yer açmak için paddingBottom var
   barOuter: {
     position: "relative",
   },
-  // gerçek bar burada, yuvarlak köşe için overflow hidden burada olmalı
   barInner: {
     width: "100%",
     borderRadius: 999,

@@ -55,7 +55,7 @@ export default function ChatScreen() {
         setUserConditions(conditions);
     
       } catch (err) {
-        console.error("Profil alınamadı:", err);
+        console.error("Couldn't get the profile:", err);
       }
     };
     
@@ -97,10 +97,10 @@ export default function ChatScreen() {
       });
       const data = await response.json();
       const assistantContent =
-        data?.choices?.[0]?.message?.content ?? "Cevap alınamadı.";
+        data?.choices?.[0]?.message?.content ?? "Couldn't get a response.";
       setMessages((prev) => [...prev, { role: "assistant", content: assistantContent }]);
     } catch (err) {
-      console.error("Chat hatası:", err);
+      console.error("Chat error:", err);
     } finally {
       setLoading(false);
     }
@@ -113,7 +113,7 @@ export default function ChatScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <TouchableOpacity
-        style={[styles.backButton, { top: insets.top + 8 }]} // ✅ çentik payı + biraz boşluk
+        style={[styles.backButton, { top: insets.top + 8 }]} 
         onPress={() => router.back()}
       >
         <View style={styles.backCircle}>
@@ -127,10 +127,10 @@ export default function ChatScreen() {
       >
       <View style={[styles.allergyHeader, { marginTop: insets.top + 10 }]}>
         <Text style={styles.allergyHeaderText}>
-          Allergies: {userAllergies.length ? userAllergies.join(", ") : "Yok"}
+          Allergies: {userAllergies.length ? userAllergies.join(", ") : "None"}
         </Text>
         <Text style={styles.allergyHeaderText}>
-          Conditions: {userConditions.length ? userConditions.join(", ") : "Yok"}
+          Conditions: {userConditions.length ? userConditions.join(", ") : "None"}
         </Text>
       </View>
 

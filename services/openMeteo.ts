@@ -22,7 +22,7 @@ export type UVPollenPoint = {
 export type AirQualityPoint = {
   time: string;
   european_aqi?: number;     
-  epa_aqi?: number;          // (ABD standardı, opsiyonel kalsın)
+  epa_aqi?: number;          
   pm10?: number;
   pm2_5?: number;
   carbon_monoxide?: number;
@@ -60,7 +60,7 @@ export async function getAirQuality(lat?: number, lon?: number): Promise<AirQual
     ozone: j.hourly.ozone?.[i],
   }));
 }
-// --- Yardımcı ---
+// --- Helper ---
 const withParams = (url: string, params: Record<string, string | number>) =>
   url +
   "?" +
@@ -68,13 +68,12 @@ const withParams = (url: string, params: Record<string, string | number>) =>
     Object.entries(params).map(([k, v]) => [k, String(v)])
   ).toString();
 
-// --- API Baz URL’leri ---
-const BASE_FORECAST = "https://api.open-meteo.com/v1/forecast";        // hava, uv vs.
-const BASE_AIR      = "https://air-quality-api.open-meteo.com/v1/air-quality"; // AQI + pollen
-const BASE_POLLEN   = BASE_AIR; // ayrı domain yok, aynı endpoint'ten çekiyoruz
+const BASE_FORECAST = "https://api.open-meteo.com/v1/forecast";       
+const BASE_AIR      = "https://air-quality-api.open-meteo.com/v1/air-quality"; 
+const BASE_POLLEN   = BASE_AIR; 
 
-// --- Global koordinat deposu (tek kaynak) ---
-let CURRENT_COORDS = { lat: 41.01, lon: 28.97 }; // İstanbul default
+
+let CURRENT_COORDS = { lat: 41.01, lon: 28.97 }; 
 
 export function setCoords(lat: number, lon: number) {
   if (Number.isFinite(lat) && Number.isFinite(lon)) {
@@ -86,8 +85,7 @@ export function getCoords() {
   return CURRENT_COORDS;
 }
 
-// --- Fonksiyonlar ---
-// Saatlik sıcaklık, yağış, rüzgar
+// --- Functions ---
 export async function getWeather(lat?: number, lon?: number): Promise<WeatherPoint[]> {
   const { lat: LAT, lon: LON } = (lat != null && lon != null) ? { lat, lon } : CURRENT_COORDS;
 
@@ -111,7 +109,6 @@ export async function getWeather(lat?: number, lon?: number): Promise<WeatherPoi
   }));
 }
 
-// UV + polen verisi (iki endpoint'ten birleştir)
 export async function getUVandPollen(lat?: number, lon?: number): Promise<UVPollenPoint[]> {
   const { lat: LAT, lon: LON } = (lat != null && lon != null) ? { lat, lon } : CURRENT_COORDS;
 
@@ -149,7 +146,6 @@ export async function getUVandPollen(lat?: number, lon?: number): Promise<UVPoll
 
   const [uvJ, polJ] = await Promise.all([uvRes.json(), polRes.json()]);
 
-  // Saat bazında birleştir: time → index map
   const map = new Map<string, UVPollenPoint>();
 
   (uvJ.hourly.time as string[]).forEach((t: string, i: number) => {
@@ -192,36 +188,31 @@ export async function getCurrentAirQualityValue(lat?: number, lon?: number): Pro
 }
 
 
-// --- Debug bloğu (sadece development) ---
+// --- Debug  ---
 if (__DEV__) {
   (async () => {
     try {
       console.log("➡️ DEBUG: Fetching Open-Meteo data...");
-      const { lat, lon } = getCoords(); // 👈 merkezi koordinatı kullan
+      const { lat, lon } = getCoords(); 
 
       const [weather, uvp, aqi] = await Promise.all([
-        getWeather(),       // param vermezsen CURRENT_COORDS
-        getUVandPollen(),   // param vermezsen CURRENT_COORDS
-        getAirQuality(),   // param vermezsen CURRENT_COORDS
+        getWeather(),       
+        getUVandPollen(),   
+        getAirQuality(),   
       ]);
       
-      console.log("AAAAAAAAA AİR QUALİTY:", aqi.slice(0, 2));
-      console.log("📍 Coords used:", { lat, lon });
-      console.log("🌡️ Weather sample (0..1):", weather.slice(0, 2));
-      console.log("☀️ UV & Pollen sample (0..1):", uvp.slice(0, 2));
-      console.log("🌫️ Air Quality sample (0..1):", aqi.slice(0, 2));
 
       const now = {
         time: weather[0]?.time,
         tempC: weather[0]?.temperature_2m,
         uv: uvp[0]?.uv_index,
         grass: uvp[0]?.grass_pollen,
-        aqi: aqi[0]?.european_aqi, // ✅ EKLENDİ
+        aqi: aqi[0]?.european_aqi, 
       };
       
-      console.log("📊 NOW:", now);
+      console.log(" NOW:", now);
     } catch (e) {
-      console.error("❌ DEBUG ERROR:", e);
+      console.error("DEBUG ERROR:", e);
     }
   })();
 }

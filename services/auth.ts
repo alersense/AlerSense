@@ -25,7 +25,7 @@ export function register(payload: Record<string, unknown>) {
 
 // Me
 export function me(token: string) {
-  return apiGet<User>("/me", { token }); // token opts içinde
+  return apiGet<User>("/me", { token }); 
 }
 
 // Email exists

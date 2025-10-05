@@ -1,18 +1,15 @@
-import React, { useEffect, useState } from "react";
-import { Platform, StyleSheet } from "react-native";
 import { Image } from "expo-image";
+import { useEffect, useState } from "react";
+import { Platform, StyleSheet } from "react-native";
 
+import { HelloWave } from "@/components/HelloWave";
 import ParallaxScrollView from "@/components/ParallaxScrollView";
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
-import { HelloWave } from "@/components/HelloWave";
 
 import { useAuth } from "../../hooks/useAuth";
 import { useCoordsFromCity } from "../../hooks/useCoordsFromCity";
-// Eğer kendi göstergelerini eklemek istersen bunları aç:
-// import { UVIndexBar, PollenIndexBar } from "../../components/Indicators";
-// import RoundMeter from "../../components/RoundMeter";
-// import { API_URL } from "../../services/client";
+
 
 export default function HomeScreen() {
   const { user } = useAuth();
@@ -21,12 +18,11 @@ export default function HomeScreen() {
   // city -> coords (geocoding)
   const { coords, loading, error } = useCoordsFromCity(city);
 
-  // gösterge state’leri (şimdilik placeholder)
   const [uv, setUv] = useState(6.4);
   const [aqi, setAqi] = useState(82);
   const [pollen, setPollen] = useState(3.2);
 
-  // coords geldiğinde veriyi bağla (hazır olunca kendi endpoint’inle değiştir)
+
   useEffect(() => {
     (async () => {
       if (!coords) return;
@@ -44,7 +40,7 @@ export default function HomeScreen() {
         />
       }
     >
-      {/* Başlık */}
+
       <ThemedView style={styles.titleContainer}>
         <ThemedText type="title">
           {city ? `Welcome! (${city})` : "Welcome!"}
@@ -52,22 +48,21 @@ export default function HomeScreen() {
         <HelloWave />
       </ThemedView>
 
-      {/* Geocoding durumu */}
       {loading && (
         <ThemedView style={styles.stepContainer}>
-          <ThemedText>Şehir konumu alınıyor…</ThemedText>
+          <ThemedText>City Location is being fetched…</ThemedText>
         </ThemedView>
       )}
       {!!error && (
         <ThemedView style={styles.stepContainer}>
           <ThemedText type="defaultSemiBold" style={{ color: "#ffebee" }}>
-            Konum bulunamadı: {error}
+            Couldn't Find the Location: {error}
           </ThemedText>
         </ThemedView>
       )}
       {!!coords && (
         <ThemedView style={styles.stepContainer}>
-          <ThemedText type="subtitle">Konum</ThemedText>
+          <ThemedText type="subtitle">Location</ThemedText>
           <ThemedText>
             {coords.resolvedName
               ? `${coords.resolvedName} • `
@@ -77,27 +72,15 @@ export default function HomeScreen() {
         </ThemedView>
       )}
 
-      {/* İstersen mevcut starter metinlerini bırakabilir veya göstergelerle değiştirebilirsin */}
+
       <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Çevresel Göstergeler</ThemedText>
+        <ThemedText type="subtitle">Environmental indicators</ThemedText>
         <ThemedText>
-          UV (örn.): {uv} | AQI: {aqi} | Pollen: {pollen}
+          UV (ex.): {uv} | AQI: {aqi} | Pollen: {pollen}
         </ThemedText>
 
-        {/* Kendi görsel göstergelerini kullanmak istersen: 
-        <ThemedView style={{ marginTop: 8 }}>
-          <UVIndexBar value={uv} />
-        </ThemedView>
-        <ThemedView style={{ marginTop: 8 }}>
-          <RoundMeter value={aqi} />
-        </ThemedView>
-        <ThemedView style={{ marginTop: 8 }}>
-          <PollenIndexBar value={pollen} />
-        </ThemedView>
-        */}
       </ThemedView>
 
-      {/* Starter metni (opsiyonel, kaldırabilirsin) */}
       <ThemedView style={styles.stepContainer}>
         <ThemedText type="subtitle">Step 1: Try it</ThemedText>
         <ThemedText>

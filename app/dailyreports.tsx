@@ -1,6 +1,6 @@
 // app/dailyreports.tsx
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -14,7 +14,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const BASE_FORECAST = "https://api.open-meteo.com/v1/forecast";        // hava, uv vs.
+ 
+const BASE_FORECAST = "https://api.open-meteo.com/v1/forecast";        // hava + uv 
 const BASE_AIR      = "https://air-quality-api.open-meteo.com/v1/air-quality"; // AQI + pollen
 const TZ = "Europe/Istanbul";
 
@@ -68,35 +69,48 @@ export default function DailyReportsScreen() {
   const [aqiHourly, setAqiHourly] = useState<HourlyResp>([]);
   const [pollenHourly, setPollenHourly] = useState<HourlyResp>([]);
 
+  const params = useLocalSearchParams<{
+    name?: string;
+    lat?: string;
+    lon?: string;
+    email?: string;
+  }>();
+
+  const userName = params?.name || "User";
+  const userEmail = params?.email;
+  const lat = params?.lat ? Number(params.lat) : NaN;
+  const lon = params?.lon ? Number(params.lon) : NaN;
   useEffect(() => {
-    console.log("⚙️ useEffect tetiklendi"); // <── bu
     (async () => {
       try {
         setLoading(true);
   
-        console.log("🚀 Fetch başlıyor...");
+        console.log("🧭 Route params:", { userName, userEmail, lat, lon });
   
-        const lat = 41.01;  // şimdilik sabit, sonra user’dan alacağız
-        const lon = 28.97;
-        const TZ  = "Europe/Istanbul";
+        if (isNaN(lat) || isNaN(lon)) {
+          console.warn("there is no location");
+        }
   
-        const uvUrl = `${BASE_FORECAST}?latitude=${lat}&longitude=${lon}&hourly=uv_index,uv_index_clear_sky&timezone=${encodeURIComponent(TZ)}`;
-        const aqiUrl = `${BASE_AIR}?latitude=${lat}&longitude=${lon}&hourly=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,european_aqi&timezone=${encodeURIComponent(TZ)}`;
-        const pollenUrl = `${BASE_AIR}?latitude=${lat}&longitude=${lon}&hourly=grass_pollen,alder_pollen,birch_pollen,mugwort_pollen,olive_pollen,ragweed_pollen&timezone=${encodeURIComponent(TZ)}`;
+        const finalLat = isNaN(lat) ? 0 : lat;
+        const finalLon = isNaN(lon) ? 0 : lon;
   
-        console.log("yeter")
+  
+        const TZ = "Europe/Istanbul";
+        const uvUrl = `${BASE_FORECAST}?latitude=${finalLat}&longitude=${finalLon}&hourly=uv_index,uv_index_clear_sky&timezone=${encodeURIComponent(TZ)}`;
+        const aqiUrl = `${BASE_AIR}?latitude=${finalLat}&longitude=${finalLon}&hourly=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,european_aqi&timezone=${encodeURIComponent(TZ)}`;
+        const pollenUrl = `${BASE_AIR}?latitude=${finalLat}&longitude=${finalLon}&hourly=grass_pollen,alder_pollen,birch_pollen,mugwort_pollen,olive_pollen,ragweed_pollen&timezone=${encodeURIComponent(TZ)}`;
+  
+  
         const [uvRes, aqiRes, polRes] = await Promise.all([
           fetch(uvUrl),
           fetch(aqiUrl),
           fetch(pollenUrl),
         ]);
-        
-        console.log("📡 Status codes:", {
-          uv: uvRes.status,
-          aqi: aqiRes.status,
-          pollen: polRes.status,
-        });
-        
+  
+        if (!uvRes.ok || !aqiRes.ok || !polRes.ok) {
+          throw new Error(`API request failed: uv=${uvRes.status}, aqi=${aqiRes.status}, pollen=${polRes.status}`);
+        }
+  
         const [uvJ, aqiJ, polJ] = await Promise.all([
           uvRes.json(),
           aqiRes.json(),
@@ -107,39 +121,28 @@ export default function DailyReportsScreen() {
         const aqiData = aqiJ?.hourly?.european_aqi || [];
         const polData = polJ?.hourly?.grass_pollen || [];
   
-        console.log("✅ Veri çekildi:", {
-          uvLen: uvData.length,
-          aqiLen: aqiData.length,
-          polLen: polData.length,
-          sampleUV: uvData[0],
-          sampleAQI: aqiData[0],
-          samplePol: polData[0],
-        });
-  
         setUvHourly(uvData.slice(0, 24));
         setAqiHourly(aqiData.slice(0, 24));
         setPollenHourly(polData.slice(0, 24));
       } catch (err: any) {
+        console.error("❌ Fetch failed:", err);
         Alert.alert("Fetch failed", err?.message ?? "Unknown error");
       } finally {
+        console.log("✅ Fetch sequence finished.");
         setLoading(false);
       }
     })();
   }, []);
   
   
-
-  /* Ortalama değerleri hesapla */
   const avgUV = useMemo(() => mean(uvHourly), [uvHourly]);
   const avgAQI = useMemo(() => mean(aqiHourly), [aqiHourly]);
   const avgPollen = useMemo(() => mean(pollenHourly), [pollenHourly]);
 
-  /* Seviyeleri belirle */
   const uvLevel = uvLabel(avgUV);
   const aqiLevel = aqiLabel(avgAQI);
   const pollenLevel = pollenLabel(avgPollen);
 
-  /* Açıklama metinleri */
   const uvText = uvMessage(uvLevel);
   const aqiText = aqiMessage(aqiLevel);
   const pollenText = pollenMessage(pollenLevel);

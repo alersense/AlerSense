@@ -24,7 +24,6 @@ const app = express();
 app.use(express.json());
 app.use(cors());
 
-// Basit log (şifre maskeli)
 app.use((req, _res, next) => {
   const safeBody: any = { ...req.body };
   if (safeBody?.password) safeBody.password = "***";
@@ -43,7 +42,6 @@ const ddb = DynamoDBDocumentClient.from(ddbClient);
 const USERS_TABLE = process.env.DDB_TABLE_USERS!;
 const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 
-// ---- küçük yardımcı: timeout'lı fetch (Node 18+ global fetch)
 async function fetchWithTimeout(url: string, ms = 12000) {
   const ac = new AbortController();
   const id = setTimeout(() => ac.abort(), ms);
@@ -107,14 +105,13 @@ app.post("/users", async (req, res) => {
   const normEmail = String(email).trim().toLowerCase();
   const normName = String(name).trim();
 
-  // şehir & coord
+
   const rawCity = (city ?? location) ? String(city ?? location).trim() : "";
   const cityNormalized = rawCity ? rawCity.toLowerCase() : undefined;
   const normLat = Number.isFinite(Number(lat)) ? Number(lat) : undefined;
   const normLon = Number.isFinite(Number(lon)) ? Number(lon) : undefined;
 
   try {
-    // duplicate email kontrol (küçük tabloda Scan yeterli)
     const dupe = await ddb.send(
       new ScanCommand({
         TableName: USERS_TABLE,
@@ -235,7 +232,6 @@ app.post("/auth/login", async (req, res) => {
       return res.status(400).json({ error: "email required" });
     }
 
-    // 🔎 DynamoDB'de city / cityNormalized tutarlı
     const scanParams = {
       TableName: USERS_TABLE,
       FilterExpression: "#e = :e",
@@ -264,7 +260,6 @@ app.post("/auth/login", async (req, res) => {
       return res.status(401).json({ error: "Invalid email or password" });
     }
 
-    // Şifre hash’i gerçekten eşleşen kaydı bul
     let user: any = null;
     for (const u of items) {
       if (
@@ -348,7 +343,6 @@ app.post("/user/update-profile", async (req, res) => {
   try {
     const normEmail = String(email).trim().toLowerCase();
 
-    // Kullanıcıyı bul
     const out = await ddb.send(new ScanCommand({
       TableName: USERS_TABLE,
       FilterExpression: "#e = :e",
@@ -362,19 +356,17 @@ app.post("/user/update-profile", async (req, res) => {
     const user = out.Items?.[0] as any;
     if (!user) return res.status(404).json({ error: "User not found" });
 
-    // Güncellenecek alanları hazırla
     const updates: string[] = [];
     const values: Record<string, any> = {};
-    const names: Record<string, string> = {}; // ExpressionAttributeNames için
+    const names: Record<string, string> = {}; 
 
     if (name) {
       updates.push("#n = :n");
       values[":n"] = String(name).trim();
-      names["#n"] = "name"; // 'name' reserved word olabilir
+      names["#n"] = "name"; 
     }
     if (age !== undefined) { updates.push("age = :a"); values[":a"] = Number(age); }
     if (Array.isArray(allergies)) {
-      // Eski alerjileri al
       const existing = Array.isArray(user.allergies) ? user.allergies : [];
       const merged = Array.from(new Set([...existing, ...allergies.map(String)]));
     
@@ -390,7 +382,7 @@ app.post("/user/update-profile", async (req, res) => {
       values[":c"] = merged;
     }
     
-    const finalCity = String(city ?? location ?? "").trim(); // city ya da location hangisi varsa alır
+    const finalCity = String(city ?? location ?? "").trim(); 
     if (finalCity) {
       updates.push("city = :ct");
       values[":ct"] = finalCity;
@@ -419,7 +411,7 @@ app.post("/user/update-profile", async (req, res) => {
       })
     );
 
-    // 🟢 Yeni, daha açıklayıcı mesaj
+
     return res.json({ ok: true, message: "Profile updated successfully" });
   } catch (err) {
     console.error("POST /user/update-profile error:", err);
@@ -465,7 +457,6 @@ app.post("/user/update-password", async (req, res) => {
   try {
     const normEmail = String(email).trim().toLowerCase();
 
-    // 1. Kullanıcıyı bul
     const out = await ddb.send(new ScanCommand({
       TableName: USERS_TABLE,
       FilterExpression: "#e = :e",
@@ -480,13 +471,11 @@ app.post("/user/update-password", async (req, res) => {
       return res.status(404).json({ error: "User not found" });
     }
 
-    // 2. Eski şifre doğru mu kontrol et
     const isMatch = await bcrypt.compare(String(oldPassword), String(user.password_hash));
     if (!isMatch) {
       return res.status(400).json({ error: "Old password is incorrect" });
     }
 
-    // 3. Yeni şifreyi hashle ve kaydet
     const newHash = await bcrypt.hash(String(newPassword), 12);
 
     await ddb.send(new UpdateCommand({
@@ -540,7 +529,6 @@ app.get("/indices", async (req, res) => {
     });
     
 
-    // timeout'lı/sağlam çağrı
     const [wRes, aRes] = await Promise.allSettled([
       fetchWithTimeout(weatherUrl, 12000),
       fetchWithTimeout(airUrl, 12000),
@@ -588,7 +576,6 @@ app.get("/indices", async (req, res) => {
   }
 });
 
-// Tek noktadan indeks çekme helper'ı
 async function fetchIndicesFor(lat: number, lon: number): Promise<{ uv: number; aqi: number; pollen: number; }> {
   const weatherUrl = qs(OM_FORECAST, {
     latitude: lat,
@@ -695,7 +682,6 @@ app.post("/debug/set-password", async (req, res) => {
 });
 
 
-// Expo push API’sine bildirim gönderen helper
 async function sendPushNotification(
   expoPushToken: string,
   title: string,
@@ -723,7 +709,6 @@ app.post("/debug/send-notif", async (req, res) => {
     return res.status(400).json({ error: "email, title, body required" });
   }
 
-  // kullanıcının push tokenını bul
   const out = await ddb.send(new ScanCommand({
     TableName: USERS_TABLE,
     FilterExpression: "#e = :e",
@@ -742,7 +727,6 @@ app.post("/debug/send-notif", async (req, res) => {
   res.json({ ok: true });
 });
 
-// Kullanıcı koşullarını "solunum/alerji" olarak algıla (küçük/basit eşleşme)
 function hasRespiratoryOrAllergy(conditions: any): boolean {
   const arr = Array.isArray(conditions) ? conditions : (conditions ? [conditions] : []);
   const norm = arr.map((s) => String(s || "").toLowerCase().trim());
@@ -755,12 +739,12 @@ function hasRespiratoryOrAllergy(conditions: any): boolean {
   return norm.some(c => keywords.some(k => c.includes(k)));
 }
 
-// Pollen alert tetikleyici (manuel çalıştırma): /debug/pollen-alerts
-app.post("/debug/pollen-alerts", async (req, res) => {
-  const threshold = Number(req.body?.threshold ?? 3); // 0..5 ölçeğinde ~3: orta-yüksek
-  const minHoursBetweenAlerts = Number(req.body?.cooldownHours ?? 6); // 6 saat cooldown
 
-  // Tüm kullanıcıları çek (gerekirse sayfalama eklersin)
+app.post("/debug/pollen-alerts", async (req, res) => {
+  const threshold = Number(req.body?.threshold ?? 3); 
+  const minHoursBetweenAlerts = Number(req.body?.cooldownHours ?? 6); 
+
+
   const out = await ddb.send(new ScanCommand({
     TableName: USERS_TABLE,
     ProjectionExpression: "user_id, email, name, lat, lon, expoPushToken, conditions, lastPollenAlertAt"
@@ -773,19 +757,17 @@ app.post("/debug/pollen-alerts", async (req, res) => {
   for (const u of users) {
     checked++;
 
-    // lokasyon ve push token şart
     if (!u?.expoPushToken || typeof u.lat !== "number" || typeof u.lon !== "number") {
       skipped.push({ email: u?.email, reason: "missing token or lat/lon" });
       continue;
     }
 
-    // koşul filtresi: kullanıcının bir solunum/alerji durumu olsun
     if (!hasRespiratoryOrAllergy(u?.conditions)) {
       skipped.push({ email: u?.email, reason: "no respiratory/allergy condition" });
       continue;
     }
 
-    // rate-limit kontrolü
+
     const lastAt = u?.lastPollenAlertAt ? new Date(u.lastPollenAlertAt).getTime() : 0;
     const since = Date.now() - lastAt;
     if (since < minHoursBetweenAlerts * 3600_000) {
@@ -793,7 +775,6 @@ app.post("/debug/pollen-alerts", async (req, res) => {
       continue;
     }
 
-    // indeksi çek
     let indices;
     try {
       indices = await fetchIndicesFor(u.lat, u.lon);
@@ -803,7 +784,6 @@ app.post("/debug/pollen-alerts", async (req, res) => {
     }
 
     if ((indices?.pollen ?? 0) >= threshold) {
-      // gönder!
       const title = "High pollen alert";
       const body = `Pollen is ${indices.pollen.toFixed(1)} in your area. Consider precautions.`;
       try {
@@ -847,7 +827,6 @@ async function checkAndNotifyUsers() {
       }
       const aJ = await res.json();
 
-      // ⏰ en yakın saat indexini bul
       const times: string[] = aJ?.hourly?.time ?? [];
       let bestI = 0, bestDiff = Infinity, now = Date.now();
       times.forEach((t, i) => {
@@ -889,8 +868,7 @@ async function checkAndNotifyUsers() {
 }
 
 
-// her 15 dakikada bir otomatik çalıştır
-setInterval(checkAndNotifyUsers, 15 * 60 * 1000);
+setInterval(checkAndNotifyUsers, 30 * 60 * 1000);
 
 // --------------------- START SERVER ---------------------
 const port = Number(process.env.PORT) || 3333;

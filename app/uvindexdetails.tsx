@@ -260,9 +260,7 @@ function UVLineChart({ data, width, height = 220 }: ChartProps) {
           fontSize={10}
           textAnchor="middle"
         >
-          {`${hourToLabel(peakHour)} • ${peakVal.toFixed(1)} (${uvLevelFor(
-            peakVal
-          ).label})`}
+          {`${hourToLabel(peakHour)} • ${peakVal.toFixed(1)}`}
         </SvgText>
       </G>
     </Svg>
@@ -319,7 +317,7 @@ export default function UVIndexDetailsScreen() {
         { paddingTop: Platform.OS === "android" ? StatusBar.currentHeight : 0 },
       ]}
     >
-            {/* 🔙 Geri butonu (Settings ekranındakiyle aynı stil) */}
+
             <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
         <View style={styles.backIconWrapper}>
           <Ionicons name="arrow-back" size={24} color="#2b8a7e" />

@@ -30,10 +30,10 @@ export async function updatePassword(
     body: JSON.stringify({ email, oldPassword, newPassword }),
   });
 
-  const data = await res.json(); // backend’in mesajını yakala
+  const data = await res.json(); 
 
   if (!res.ok) {
-    // backend’den dönen error mesajını frontend’e yansıt
+
     throw new Error(data.error || "Failed to update password");
   }
 

@@ -32,7 +32,6 @@ export default function RootLayout() {
             <Stack.Screen name="+not-found" />
           </Stack>
 
-          {/* StatusBar ayarları */}
           <StatusBar style="light" backgroundColor="#7DAAA5" />
         </ThemeProvider>
       </AuthProvider>

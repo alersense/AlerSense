@@ -20,10 +20,9 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
     return null;
   }
 
-  // ✅ Burada projectId veriyoruz
   const token = (
     await Notifications.getExpoPushTokenAsync({
-      projectId: 'a190d37f-6f9d-4f76-ab1b-db17228d9d1c' // aşağıda nasıl bulacağın var
+      projectId: 'a190d37f-6f9d-4f76-ab1b-db17228d9d1c'
     })
   ).data;
 

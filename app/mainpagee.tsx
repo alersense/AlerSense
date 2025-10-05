@@ -116,7 +116,7 @@ export default function HomeScreen() {
         </TouchableOpacity>
 
         <TouchableOpacity
-  style={[styles.dailyReportButton, { marginTop: 10 }]} // ✅ rengi kaldırdık
+  style={[styles.dailyReportButton, { marginTop: 10 }]} 
   onPress={() => router.push({ pathname: "/mainscreen", params: { email: userEmail } })}
 >
   <Text style={styles.dailyReportText}>Go to Allergy Chatbot</Text>

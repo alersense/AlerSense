@@ -125,7 +125,7 @@ function AQILineChart({ data, width, height = 220 }: { data: number[]; width: nu
         <Circle cx={x(peakHour)} cy={y(peakVal)} r={4} fill="#2b8a7e" />
         <Rect x={x(peakHour) - 30} y={y(peakVal) - 28} width={60} height={18} rx={4} fill="#2b8a7e" />
         <SvgText x={x(peakHour)} y={y(peakVal) - 15} fill="#fff" fontSize={10} textAnchor="middle">
-          {`${hourLabel(peakHour)} • ${Math.round(peakVal)} (${levelFor(peakVal).label})`}
+          {`${hourLabel(peakHour)} • ${Math.round(peakVal)}`}
         </SvgText>
       </G>
     </Svg>

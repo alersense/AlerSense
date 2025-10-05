@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons"; 
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -35,7 +35,7 @@ async function makeWeeklyPollen(): Promise<Record<DayKey, number[]>> {
       Sun: Array(25).fill(1),
     };
   }
-
+  
   const week: Record<DayKey, number[]> = { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [], Sun: [] };
 
   points.forEach((p) => {
@@ -79,7 +79,10 @@ function PollenLineChart({ data, width, height = 220 }: ChartProps) {
   const x = (hour: number) => PAD_L + (hour / 24) * w;
   const y = (val: number) => PAD_T + (1 - val / Y_MAX) * h;
 
-  const path = useMemo(() => data.map((v, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(v)}`).join(" "), [data, width, height]);
+  const path = useMemo(
+    () => data.map((v, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(v)}`).join(" "),
+    [data, width, height]
+  );
 
   const { peakHour, peakVal } = useMemo(() => {
     let ph = 0, pv = -1;
@@ -87,30 +90,82 @@ function PollenLineChart({ data, width, height = 220 }: ChartProps) {
     return { peakHour: ph, peakVal: pv };
   }, [data]);
 
+  const POLLEN_BANDS = [
+    { from: 0, to: 1, label: "Low", color: "#4CAF50" },
+    { from: 1, to: 2, label: "Moderate", color: "#FFEB3B" },
+    { from: 2, to: 3, label: "High", color: "#FF9800" },
+    { from: 3, to: 4, label: "Very High", color: "#FF5722" },
+    { from: 4, to: 5, label: "Extreme", color: "#F44336" },
+  ];
+
   return (
     <Svg width={width} height={height}>
       <Rect x={0} y={0} width={width} height={height} fill="#fff" rx={12} />
-      <G>
-        {TICKS_Y.map((t) => (
-          <G key={`hy-${t}`}>
-            <Line x1={PAD_L} y1={y(t)} x2={width - PAD_R} y2={y(t)} stroke={t === 0 ? "#C7C7C7" : "#E8E8E8"} strokeDasharray={t === 0 ? "0" : "4 4"} />
-            <SvgText x={PAD_L - 6} y={y(t) + 4} fontSize={10} textAnchor="end" fill="#5a5a5a">{t}</SvgText>
-          </G>
-        ))}
-      </G>
-      <G>
-        {TICKS_X.map((t) => (
-          <G key={`vx-${t}`}>
-            <Line x1={x(t)} y1={PAD_T} x2={x(t)} y2={PAD_T + h} stroke="#f0f0f0" strokeWidth={1} />
-            <SvgText x={x(t)} y={PAD_T + h + 14} fontSize={10} textAnchor="middle" fill="#5a5a5a">{String(t).padStart(2, "0")}</SvgText>
-          </G>
-        ))}
-      </G>
+
+      {POLLEN_BANDS.map((b, i) => {
+        const y1 = y(b.to), y2 = y(b.from);
+        return (
+          <Rect
+            key={i}
+            x={PAD_L}
+            y={y1}
+            width={w}
+            height={Math.max(0, y2 - y1)}
+            fill={b.color}
+            opacity={0.15}
+          />
+        );
+      })}
+
+      {TICKS_Y.map((t) => (
+        <G key={`hy-${t}`}>
+          <Line
+            x1={PAD_L}
+            y1={y(t)}
+            x2={width - PAD_R}
+            y2={y(t)}
+            stroke="#E8E8E8"
+            strokeDasharray="4 4"
+          />
+          <SvgText
+            x={PAD_L - 6}
+            y={y(t) + 4}
+            fontSize={10}
+            textAnchor="end"
+            fill="#5a5a5a"
+          >
+            {t}
+          </SvgText>
+        </G>
+      ))}
+
+      {TICKS_X.map((t) => (
+        <G key={`vx-${t}`}>
+          <Line
+            x1={x(t)}
+            y1={PAD_T}
+            x2={x(t)}
+            y2={PAD_T + h}
+            stroke="#f0f0f0"
+          />
+          <SvgText
+            x={x(t)}
+            y={PAD_T + h + 14}
+            fontSize={10}
+            textAnchor="middle"
+            fill="#5a5a5a"
+          >
+            {String(t).padStart(2, "0")}
+          </SvgText>
+        </G>
+      ))}
+
       <Path d={path} fill="none" stroke="#2b8a7e" strokeWidth={2.5} />
+
       <G>
         <Line x1={x(peakHour)} y1={y(0)} x2={x(peakHour)} y2={y(peakVal)} stroke="#c2e7e2" strokeDasharray="4 4" />
         <Circle cx={x(peakHour)} cy={y(peakVal)} r={4} fill="#2b8a7e" />
-        <Rect x={x(peakHour) - 26} y={y(peakVal) - 28} width={52} height={18} rx={4} fill="#2b8a7e" />
+        <Rect x={x(peakHour) - 34} y={y(peakVal) - 28} width={70} height={18} rx={4} fill="#2b8a7e" />
         <SvgText x={x(peakHour)} y={y(peakVal) - 15} fill="#fff" fontSize={10} textAnchor="middle">
           {`${hourLabel(peakHour)} • ${peakVal.toFixed(1)}/5`}
         </SvgText>
@@ -118,6 +173,7 @@ function PollenLineChart({ data, width, height = 220 }: ChartProps) {
     </Svg>
   );
 }
+
 
 export default function PollenDetailsScreen() {
   const { width } = useWindowDimensions();
@@ -186,7 +242,7 @@ export default function PollenDetailsScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Back button orta üst */}
+
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
           <Ionicons name="arrow-back-circle" size={36} color="#fff" />
         </TouchableOpacity>
