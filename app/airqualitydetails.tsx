@@ -40,7 +40,6 @@ async function makeWeeklyAirQuality(): Promise<Record<DayKey, number[]>> {
     week[day][h] = p.european_aqi ?? 0;
   });
 
-  // eksik saatleri doldur
   (Object.keys(week) as DayKey[]).forEach((day) => {
     for (let h = 0; h <= 24; h++) {
       if (typeof week[day][h] !== "number") week[day][h] = 0;

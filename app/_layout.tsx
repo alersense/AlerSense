@@ -15,7 +15,7 @@ export default function RootLayout() {
   });
 
   if (!loaded) {
-    return null; // fontlar yüklenene kadar bekle
+    return null; 
   }
 
   return (
@@ -24,15 +24,15 @@ export default function RootLayout() {
         <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
           <Stack
             screenOptions={{
-              headerShown: false, // ✅ tüm header’ları gizle
-              contentStyle: { backgroundColor: "#7DAAA5" }, // ✅ varsayılan arka plan
+              headerShown: false, 
+              contentStyle: { backgroundColor: "#7DAAA5" }, 
             }}
           >
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="+not-found" />
           </Stack>
 
-          {/* ✅ StatusBar ayarları */}
+          {/* StatusBar ayarları */}
           <StatusBar style="light" backgroundColor="#7DAAA5" />
         </ThemeProvider>
       </AuthProvider>

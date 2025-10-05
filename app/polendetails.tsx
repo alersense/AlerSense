@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons"; // ✅ Back icon
+import { Ionicons } from "@expo/vector-icons"; 
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -123,7 +123,7 @@ export default function PollenDetailsScreen() {
   const { width } = useWindowDimensions();
   const [selected, setSelected] = useState<DayKey>("Mon");
   const [weeklyPollen, setWeeklyPollen] = useState<Record<DayKey, number[]> | null>(null);
-  const router = useRouter(); // ✅ Router for back button
+  const router = useRouter(); 
 
   useEffect(() => {
     (async () => {

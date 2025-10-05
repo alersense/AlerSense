@@ -17,7 +17,7 @@ import {
   View,
 } from "react-native";
 import DropDownPicker from "react-native-dropdown-picker";
-import { SafeAreaView } from "react-native-safe-area-context"; // ✅ eklendi
+import { SafeAreaView } from "react-native-safe-area-context"; 
 
 export default function CreateAccountContinue() {
   const router = useRouter();

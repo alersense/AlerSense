@@ -108,7 +108,7 @@ export default function AirQualityRecommendationsScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* 🔙 Geri butonu (şık beyaz yuvarlak) */}
+        {/* geri butonu*/}
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
           <View style={styles.backCircle}>
             <Ionicons name="arrow-back" size={22} color="#2b8a7e" />

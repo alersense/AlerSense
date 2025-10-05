@@ -84,7 +84,7 @@ export default function HumidityScreen() {
         {/* 🧠 Logo */}
         <View style={styles.logoContainer}>
           <Image
-            source={require("../assets/logo.png")} // logo yolunu kendi proje yapına göre ayarla
+            source={require("../assets/logo.png")} 
             style={styles.logo}
           />
         </View>

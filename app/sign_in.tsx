@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useAuth } from "../hooks/useAuth"; // 👈 EK
+import { useAuth } from "../hooks/useAuth"; 
 import { API_URL } from "../services/client";
 import { registerForPushNotificationsAsync } from "../utils/notifications";
 
@@ -50,10 +50,8 @@ export default function SignInScreen() {
     }
     try {
       setLoading(true);
-      // önce login
       const u = await signIn(email, password);
   
-      // login başarılı -> push token al ve backend’e gönder
       const token = await registerForPushNotificationsAsync();
       if (token) {
         await fetch(`${API_URL}/me/push-token`, {
@@ -63,7 +61,6 @@ export default function SignInScreen() {
         });
       }
   
-      // yönlendirme useEffect ile zaten yapılacak
     } catch (err: any) {
       Alert.alert("Login failed", err?.message ?? "Invalid credentials");
     } finally {
