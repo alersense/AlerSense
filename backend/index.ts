@@ -439,7 +439,7 @@ app.get("/user/profile", async (req, res) => {
         FilterExpression: "#e = :e",
         ExpressionAttributeNames: { "#e": "email" },
         ExpressionAttributeValues: { ":e": email },
-        ProjectionExpression: "user_id, email, allergies",
+        ProjectionExpression: "user_id, email, allergies, conditions, city, lat, lon",
         ConsistentRead: true,
       })
     );

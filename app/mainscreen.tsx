@@ -13,12 +13,12 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-const API_KEY = 
-const API_URL = "http://10.203.199.31:3333";
+const API_KEY = "";
+const API_URL = "http://10.203.199.24:3333";
 
 export default function ChatScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets(); // ✅ cihazın çentik yüksekliğini al
+  const insets = useSafeAreaInsets(); 
   const rawParams = useLocalSearchParams();
   const userEmail = Array.isArray(rawParams.email)
     ? rawParams.email[0]
@@ -28,6 +28,7 @@ export default function ChatScreen() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [userAllergies, setUserAllergies] = useState<string[]>([]);
+  const [userConditions, setUserConditions] = useState<string[]>([]);
   const flatListRef = useRef<FlatList>(null);
 
   useEffect(() => {
@@ -36,15 +37,28 @@ export default function ChatScreen() {
       try {
         const res = await fetch(`${API_URL}/user/profile?email=${encodeURIComponent(userEmail)}`);
         const data = await res.json();
+    
         let allergies: string[] = [];
-        if (Array.isArray(data.allergies)) allergies = data.allergies;
-        else if (typeof data.allergies === "string")
+        if (Array.isArray(data.allergies)) {
+          allergies = data.allergies;
+        } else if (typeof data.allergies === "string") {
           allergies = data.allergies.split(",").map((a: string) => a.trim());
+        }
         setUserAllergies(allergies);
+    
+        let conditions: string[] = [];
+        if (Array.isArray(data.conditions)) {
+          conditions = data.conditions;
+        } else if (typeof data.conditions === "string") {
+          conditions = data.conditions.split(",").map((c: string) => c.trim());
+        }
+        setUserConditions(conditions);
+    
       } catch (err) {
         console.error("Profil alınamadı:", err);
       }
     };
+    
     fetchProfile();
   }, [userEmail]);
 
@@ -57,10 +71,16 @@ export default function ChatScreen() {
     try {
       const systemPrompt = {
         role: "system",
-        content: `Sen bir sağlık asistanısın. Kullanıcının alerjileri: ${
-          userAllergies.length ? userAllergies.join(", ") : "yok"
-        }. Bu alerjileri her cevabında dikkate al.`,
+        content: `You are a professional digital health assistant. 
+      The user has the following **allergies**: ${
+          userAllergies.length ? userAllergies.join(", ") : "none"
+        }, and the following **health conditions**: ${
+          userConditions.length ? userConditions.join(", ") : "none"
+        }.
+      When you respond, always consider both their allergies and health conditions when giving advice, recommendations, or warnings. 
+      Speak in fluent, friendly, and medically accurate English. Keep your tone supportive and clear.`,
       };
+      
       const outboundMessages = [systemPrompt, ...messages, userMessage];
       const response = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
@@ -92,7 +112,6 @@ export default function ChatScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-      {/* 🔙 Geri butonu — safe area’yı hesaba katacak şekilde */}
       <TouchableOpacity
         style={[styles.backButton, { top: insets.top + 8 }]} // ✅ çentik payı + biraz boşluk
         onPress={() => router.back()}
@@ -106,11 +125,15 @@ export default function ChatScreen() {
         style={styles.container}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <View style={[styles.allergyHeader, { marginTop: insets.top + 10 }]}>
-          <Text style={styles.allergyHeaderText}>
-            Allergies: {userAllergies.length ? userAllergies.join(", ") : "Yok"}
-          </Text>
-        </View>
+      <View style={[styles.allergyHeader, { marginTop: insets.top + 10 }]}>
+        <Text style={styles.allergyHeaderText}>
+          Allergies: {userAllergies.length ? userAllergies.join(", ") : "Yok"}
+        </Text>
+        <Text style={styles.allergyHeaderText}>
+          Conditions: {userConditions.length ? userConditions.join(", ") : "Yok"}
+        </Text>
+      </View>
+
 
         <FlatList
           ref={flatListRef}
@@ -205,7 +228,7 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 10,
+    marginBottom: 30,
   },
   input: {
     flex: 1,

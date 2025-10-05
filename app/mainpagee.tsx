@@ -123,11 +123,11 @@ export default function HomeScreen() {
 
         {/* Allergy Chatbot */}
         <TouchableOpacity
-          style={[styles.dailyReportButton, { backgroundColor: "#6C9A8B", marginTop: 10 }]}
-          onPress={() => router.push({ pathname: "/mainscreen", params: { email: userEmail } })}
-        >
-          <Text style={styles.dailyReportText}>Go to Allergy Chatbot</Text>
-        </TouchableOpacity>
+  style={[styles.dailyReportButton, { marginTop: 10 }]} // ✅ rengi kaldırdık
+  onPress={() => router.push({ pathname: "/mainscreen", params: { email: userEmail } })}
+>
+  <Text style={styles.dailyReportText}>Go to Allergy Chatbot</Text>
+</TouchableOpacity>
 
         {/* Bottom bar */}
         <View style={styles.bottomBar}>

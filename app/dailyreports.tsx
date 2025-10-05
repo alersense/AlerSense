@@ -1,5 +1,7 @@
 // app/dailyreports.tsx
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -11,7 +13,22 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { API_URL } from "../services/client";
+
+const BASE_FORECAST = "https://api.open-meteo.com/v1/forecast";        // hava, uv vs.
+const BASE_AIR      = "https://air-quality-api.open-meteo.com/v1/air-quality"; // AQI + pollen
+const TZ = "Europe/Istanbul";
+
+function getUvUrl(lat: number, lon: number) {
+  return `${BASE_FORECAST}?latitude=${lat}&longitude=${lon}&hourly=uv_index,uv_index_clear_sky&timezone=${encodeURIComponent(TZ)}`;
+}
+
+function getAqiUrl(lat: number, lon: number) {
+  return `${BASE_AIR}?latitude=${lat}&longitude=${lon}&hourly=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,european_aqi&timezone=${encodeURIComponent(TZ)}`;
+}
+
+function getPollenUrl(lat: number, lon: number) {
+  return `${BASE_AIR}?latitude=${lat}&longitude=${lon}&hourly=grass_pollen,alder_pollen,birch_pollen,mugwort_pollen,olive_pollen,ragweed_pollen&timezone=${encodeURIComponent(TZ)}`;
+}
 
 /* ─────────────── Types ─────────────── */
 type HourlyResp = number[];
@@ -45,26 +62,60 @@ function pollenLabel(p: number) {
 
 /* ─────────────── Main Screen ─────────────── */
 export default function DailyReportsScreen() {
+  const router = useRouter(); 
   const [loading, setLoading] = useState(true);
   const [uvHourly, setUvHourly] = useState<HourlyResp>([]);
   const [aqiHourly, setAqiHourly] = useState<HourlyResp>([]);
   const [pollenHourly, setPollenHourly] = useState<HourlyResp>([]);
 
   useEffect(() => {
+    console.log("⚙️ useEffect tetiklendi"); // <── bu
     (async () => {
       try {
         setLoading(true);
-
+  
+        console.log("🚀 Fetch başlıyor...");
+  
+        const lat = 41.01;  // şimdilik sabit, sonra user’dan alacağız
+        const lon = 28.97;
+        const TZ  = "Europe/Istanbul";
+  
+        const uvUrl = `${BASE_FORECAST}?latitude=${lat}&longitude=${lon}&hourly=uv_index,uv_index_clear_sky&timezone=${encodeURIComponent(TZ)}`;
+        const aqiUrl = `${BASE_AIR}?latitude=${lat}&longitude=${lon}&hourly=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,european_aqi&timezone=${encodeURIComponent(TZ)}`;
+        const pollenUrl = `${BASE_AIR}?latitude=${lat}&longitude=${lon}&hourly=grass_pollen,alder_pollen,birch_pollen,mugwort_pollen,olive_pollen,ragweed_pollen&timezone=${encodeURIComponent(TZ)}`;
+  
+        console.log("yeter")
         const [uvRes, aqiRes, polRes] = await Promise.all([
-          fetch(`${API_URL}/uv/hourly?lat=39.9&lon=32.8`),
-          fetch(`${API_URL}/aqi/hourly?lat=39.9&lon=32.8`),
-          fetch(`${API_URL}/pollen/hourly?lat=39.9&lon=32.8`),
+          fetch(uvUrl),
+          fetch(aqiUrl),
+          fetch(pollenUrl),
         ]);
-
-        const uvData = (await uvRes.json())?.hours || [];
-        const aqiData = (await aqiRes.json())?.hours || [];
-        const polData = (await polRes.json())?.hours || [];
-
+        
+        console.log("📡 Status codes:", {
+          uv: uvRes.status,
+          aqi: aqiRes.status,
+          pollen: polRes.status,
+        });
+        
+        const [uvJ, aqiJ, polJ] = await Promise.all([
+          uvRes.json(),
+          aqiRes.json(),
+          polRes.json(),
+        ]);
+  
+        const uvData = uvJ?.hourly?.uv_index || [];
+        const aqiData = aqiJ?.hourly?.european_aqi || [];
+        const polData = polJ?.hourly?.grass_pollen || [];
+  
+        console.log("✅ Veri çekildi:", {
+          uvLen: uvData.length,
+          aqiLen: aqiData.length,
+          polLen: polData.length,
+          sampleUV: uvData[0],
+          sampleAQI: aqiData[0],
+          samplePol: polData[0],
+        });
+  
         setUvHourly(uvData.slice(0, 24));
         setAqiHourly(aqiData.slice(0, 24));
         setPollenHourly(polData.slice(0, 24));
@@ -75,6 +126,8 @@ export default function DailyReportsScreen() {
       }
     })();
   }, []);
+  
+  
 
   /* Ortalama değerleri hesapla */
   const avgUV = useMemo(() => mean(uvHourly), [uvHourly]);
@@ -94,7 +147,7 @@ export default function DailyReportsScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
-        <TouchableOpacity style={styles.back} onPress={() => console.log("back")}>
+        <TouchableOpacity style={styles.back} onPress={() => router.back()}>
           <Ionicons name="arrow-back-circle" size={36} color="#fff" />
         </TouchableOpacity>
 
