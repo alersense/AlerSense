@@ -342,7 +342,7 @@ app.post("/me/push-token", async (req, res) => {
 });
 // --------------------- UPDATE PROFILE ---------------------
 app.post("/user/update-profile", async (req, res) => {
-  const { email, name, age, allergies, conditions, city, lat, lon } = req.body || {};
+  const { email, name, age, allergies, conditions, city, location,  lat, lon } = req.body || {};
   if (!email) return res.status(400).json({ error: "email required" });
 
   try {
@@ -354,7 +354,7 @@ app.post("/user/update-profile", async (req, res) => {
       FilterExpression: "#e = :e",
       ExpressionAttributeNames: { "#e": "email" },
       ExpressionAttributeValues: { ":e": normEmail },
-      ProjectionExpression: "user_id",
+      ProjectionExpression: "user_id, allergies, conditions, city, lat, lon",
       ConsistentRead: true,
     }));
 
@@ -373,24 +373,54 @@ app.post("/user/update-profile", async (req, res) => {
       names["#n"] = "name"; // 'name' reserved word olabilir
     }
     if (age !== undefined) { updates.push("age = :a"); values[":a"] = Number(age); }
-    if (Array.isArray(allergies)) { updates.push("allergies = :al"); values[":al"] = allergies; }
-    if (Array.isArray(conditions)) { updates.push("conditions = :c"); values[":c"] = conditions; }
-    if (city) { updates.push("city = :ct"); values[":ct"] = String(city); }
-    if (lat !== undefined) { updates.push("lat = :lat"); values[":lat"] = Number(lat); }
-    if (lon !== undefined) { updates.push("lon = :lon"); values[":lon"] = Number(lon); }
-
-    if (!updates.length) return res.json({ ok: true, message: "No fields to update" });
-
-    await ddb.send(new UpdateCommand({
-      TableName: USERS_TABLE,
-      Key: { user_id: user.user_id },
-      UpdateExpression: "SET " + updates.join(", "),
-      ExpressionAttributeValues: values,
-      ExpressionAttributeNames: Object.keys(names).length ? names : undefined, // burada #n → name eşleşiyor
-    }));
+    if (Array.isArray(allergies)) {
+      // Eski alerjileri al
+      const existing = Array.isArray(user.allergies) ? user.allergies : [];
+      const merged = Array.from(new Set([...existing, ...allergies.map(String)]));
     
+      updates.push("allergies = :al");
+      values[":al"] = merged;
+    }
+    
+    if (Array.isArray(conditions)) {
+      const existing = Array.isArray(user.conditions) ? user.conditions : [];
+      const merged = Array.from(new Set([...existing, ...conditions.map(String)]));
+    
+      updates.push("conditions = :c");
+      values[":c"] = merged;
+    }
+    
+    const finalCity = String(city ?? location ?? "").trim(); // city ya da location hangisi varsa alır
+    if (finalCity) {
+      updates.push("city = :ct");
+      values[":ct"] = finalCity;
 
-    return res.json({ ok: true, message: "Profile updated" });
+    }
+
+    if (lat !== undefined && lon !== undefined) {
+      updates.push("lat = :lat");
+      values[":lat"] = Number(lat);
+
+      updates.push("lon = :lon");
+      values[":lon"] = Number(lon);
+    }
+
+    if (!updates.length) {
+      return res.json({ ok: true, message: "No fields to update" });
+    }
+
+    await ddb.send(
+      new UpdateCommand({
+        TableName: USERS_TABLE,
+        Key: { user_id: user.user_id },
+        UpdateExpression: "SET " + updates.join(", "),
+        ExpressionAttributeValues: values,
+        ExpressionAttributeNames: Object.keys(names).length ? names : undefined,
+      })
+    );
+
+    // 🟢 Yeni, daha açıklayıcı mesaj
+    return res.json({ ok: true, message: "Profile updated successfully" });
   } catch (err) {
     console.error("POST /user/update-profile error:", err);
     return res.status(500).json({ error: "Internal server error" });
@@ -548,7 +578,7 @@ app.get("/indices", async (req, res) => {
     const uv = aJ?.hourly?.uv_index?.[bestI] ?? 0;
     const pollen = aJ?.hourly?.grass_pollen?.[bestI] ?? 0;
     const aqi = aJ?.hourly?.european_aqi?.[bestI] ?? 0;
-    console.log("📦 Raw indices response:", { uv, aqi, pollen }); // 👈 EKLE
+    console.log("📦 Raw indices response:", { uv, aqi, pollen }); 
     
     res.json({ uv, aqi, pollen });
 
